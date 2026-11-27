@@ -14,8 +14,7 @@ import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.LocalNavController
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
-import app.lawnchair.ui.preferences.components.layout.TwoTabPreferenceLayout
-import app.lawnchair.ui.preferences.components.search.DockSearchPreference
+import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.components.search.DrawerSearchPreference
 import app.lawnchair.ui.preferences.navigation.Search
 import com.android.launcher3.R
@@ -63,21 +62,17 @@ fun SearchBarPreference(
 @Composable
 fun SearchPreferences(
     modifier: Modifier = Modifier,
-    currentTab: SearchRoute = SearchRoute.DOCK_SEARCH,
+    // Rosie Home Stage 2.1 (D2): the dock search bar is removed entirely,
+    // so the search screen is the drawer search only. The DOCK_SEARCH tab
+    // is gone; currentTab is kept for callers that still pass it.
+    currentTab: SearchRoute = SearchRoute.DRAWER_SEARCH,
 ) {
-    TwoTabPreferenceLayout(
+    PreferenceLayout(
         label = stringResource(id = R.string.search_bar_label),
         backArrowVisible = !LocalIsExpandedScreen.current,
-        defaultPage = currentTab.ordinal,
-        firstPageLabel = stringResource(id = R.string.dock_label),
-        firstPageContent = {
-            DockSearchPreference()
-        },
-        secondPageLabel = stringResource(id = R.string.app_drawer_label),
-        secondPageContent = {
-            Spacer(Modifier.height(8.dp))
-            DrawerSearchPreference()
-        },
         modifier = modifier,
-    )
+    ) {
+        Spacer(Modifier.height(8.dp))
+        DrawerSearchPreference()
+    }
 }

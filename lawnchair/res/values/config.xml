@@ -94,7 +94,9 @@
     <string name="config_default_smartspace_time_format" translatable="false">system</string>
 
     <!-- which prediction mode to use by default -->
-    <string name="config_default_prediction_mode" translatable="false">lawnchair</string>
+    <!-- Rosie Home Stage 2.1 (D3): predictions are off everywhere, locked.
+         No predictor: no hotseat suggestions, no drawer prediction row. -->
+    <string name="config_default_prediction_mode" translatable="false">none</string>
 
     <!-- which hotseat mode to use by default -->
     <string name="config_default_hotseat_mode" translatable="false">lawnchair</string>

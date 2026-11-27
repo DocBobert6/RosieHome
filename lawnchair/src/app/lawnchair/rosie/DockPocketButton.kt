@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Rect
 import android.util.AttributeSet
+import android.widget.Toast
 import androidx.appcompat.widget.AppCompatImageView
 import com.android.launcher3.DropTarget
 import com.android.launcher3.Launcher
@@ -12,11 +13,15 @@ import com.android.launcher3.R
 import com.android.launcher3.dragndrop.DragOptions
 
 /**
- * Rosie Home Stage 2 — the right Rosie dock button.
+ * Rosie Home Stage 2 — the right Rosie dock button, revised in Stage 2.1.
  *
  * Tapping it opens the Dock Pocket. It is also a drop target: dragging an
  * app from the drawer onto it opens the pocket and adds the app, so the
  * pocket never has to be open first.
+ *
+ * Stage 2.1: the button draws on its own frosted circular disc (F5), so it
+ * is a complete icon even if a model icon sits underneath it, and drops
+ * resolve the app even when the drag carries no target component (F6).
  */
 class DockPocketButton @JvmOverloads constructor(
     context: Context,
@@ -38,6 +43,7 @@ class DockPocketButton @JvmOverloads constructor(
     init {
         setImageResource(R.drawable.ic_rosie_pocket)
         setColorFilter(Color.WHITE)
+        background = RosieDock.chromeDiscDrawable(context)
         contentDescription = context.getString(R.string.rosie_dock_pocket_label)
         scaleType = ScaleType.FIT_CENTER
     }
@@ -56,8 +62,9 @@ class DockPocketButton @JvmOverloads constructor(
     override fun isDropEnabled(): Boolean = true
 
     override fun acceptDrop(dragObject: DropTarget.DragObject): Boolean {
-        val component = dragObject.dragInfo?.targetComponent ?: return false
-        return !DockPocketStore.getComponents(context).contains(component)
+        // Any drop we can resolve is accepted here; a duplicate is reported
+        // visibly in onDrop instead of failing silently.
+        return DockPocketStore.resolveDropComponent(context, dragObject.dragInfo) != null
     }
 
     override fun onDragEnter(dragObject: DropTarget.DragObject) {
@@ -69,7 +76,23 @@ class DockPocketButton @JvmOverloads constructor(
     override fun onDragExit(dragObject: DropTarget.DragObject) = Unit
 
     override fun onDrop(dragObject: DropTarget.DragObject, options: DragOptions) {
-        val component = dragObject.dragInfo?.targetComponent ?: return
+        val component = DockPocketStore.resolveDropComponent(context, dragObject.dragInfo)
+        if (component == null) {
+            Toast.makeText(
+                context,
+                R.string.rosie_dock_pocket_cannot_add,
+                Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
+        if (DockPocketStore.getComponents(context).contains(component)) {
+            Toast.makeText(
+                context,
+                R.string.rosie_dock_pocket_already_added,
+                Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
         controller?.addToPocket(component)
     }
 

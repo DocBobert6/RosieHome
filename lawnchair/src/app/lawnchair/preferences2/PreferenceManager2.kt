@@ -341,7 +341,19 @@ class PreferenceManager2 @Inject constructor(
      * Rosie Home Stage 2 (Dock Pocket): the ordered list of apps in the
      * Dock Pocket, as flattened component names. Empty until the user adds
      * apps (or the pocket seeds its defaults on first open).
+     *
+     * Stage 2.1: stored as one ordered delimited string, NOT a set — the
+     * old string-set store (key "dock_pocket_apps") has no order, so
+     * reorder persistence was broken by construction. See
+     * [DockPocketStore] for the one-time migration from the old key.
      */
+    val dockPocketAppsOrdered = preference(
+        key = stringPreferencesKey(name = "dock_pocket_apps_ordered"),
+        defaultValue = "",
+    )
+
+    /** Legacy unordered Dock Pocket store (Stage 2). Kept only so the
+     * one-time migration in [DockPocketStore] can read it; do not use. */
     val dockPocketApps = preference(
         key = stringSetPreferencesKey(name = "dock_pocket_apps"),
         defaultValue = setOf(),
@@ -420,7 +432,21 @@ class PreferenceManager2 @Inject constructor(
 
     val enableGlobalPrediction = preference(
         key = booleanPreferencesKey(name = "enable_global_prediction"),
-        defaultValue = true,
+        // Rosie Home Stage 2.1 (D3): predictions are off everywhere, locked.
+        // Fresh installs start with them off; existing installs are migrated
+        // once by LawnchairModelDelegate (see rosiePredictionsLocked).
+        defaultValue = false,
+    )
+
+    /**
+     * Rosie Home Stage 2.1 (D3): whether the one-time predictions lock has
+     * run. Once true, predictionMode is NoPredictor and
+     * enableGlobalPrediction is false, and there is no settings screen that
+     * can turn either back on.
+     */
+    val rosiePredictionsLocked = preference(
+        key = booleanPreferencesKey(name = "rosie_predictions_locked"),
+        defaultValue = false,
     )
 
     val predictionMode = preference(

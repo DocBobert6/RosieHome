@@ -29,8 +29,7 @@ import android.animation.ValueAnimator;
 import android.content.ComponentName;
 import android.content.Context;
 import android.graphics.Rect;
-import android.graphics.drawable.Drawable;
-import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -46,6 +45,7 @@ import androidx.annotation.Nullable;
 
 import com.android.launcher3.accessibility.DragAndDropAccessibilityDelegate;
 import com.android.launcher3.celllayout.CellLayoutLayoutParams;
+import com.android.launcher3.dragndrop.DragController;
 import com.android.launcher3.pageindicators.PageIndicatorDots;
 import com.android.launcher3.util.HorizontalInsettableView;
 import com.android.launcher3.util.MultiPropertyFactory;
@@ -119,10 +119,15 @@ public class Hotseat extends FrameLayout implements Insettable {
     private final int mPageIndicatorHeight;
 
     // Rosie Home Stage 2: fixed dock chrome — All Apps left, Dock Pocket
-    // right, and the Dock Pocket panel that expands over the dock.
+    // right, and the Dock Pocket panel that floats above the dock.
+    // Stage 2.1: the Rosie background is painted on a dedicated bar view
+    // behind the icon band only (never on the whole Hotseat), and the search
+    // bar (mQsb) is no longer attached to the dock at all (D2).
     private final ImageView mAllAppsButton;
     private final DockPocketButton mPocketButton;
     private final DockPocketView mDockPocket;
+    private final View mDockBarBackground;
+    private final GradientDrawable mDockBarBackgroundDrawable;
     private int mPocketWidth;
     private int mCellWidth;
 
@@ -158,6 +163,16 @@ public class Hotseat extends FrameLayout implements Insettable {
         }
         int layoutId = hotseatMode.getLayoutResourceId();
 
+        // Rosie Home Stage 2.1 (F1): the dock bar background lives on its own
+        // view behind the icon band — never on the whole Hotseat, which is a
+        // tall slab (icon band plus, before 2.1, the search bar). Added first
+        // so it draws behind the icons.
+        mDockBarBackgroundDrawable =
+                RosieDock.INSTANCE.backgroundDrawable(getContext());
+        mDockBarBackground = new View(context);
+        mDockBarBackground.setBackground(mDockBarBackgroundDrawable);
+        addView(mDockBarBackground);
+
         mIconsContainer = new FrameLayout(context);
         mIconsContainer.setLayoutParams(new LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -181,6 +196,10 @@ public class Hotseat extends FrameLayout implements Insettable {
         mIconsContainer.addView(mPageIndicator);
         mPagedView.setPageIndicator(mPageIndicator);
 
+        // Rosie Home Stage 2.1 (D2): the search bar is removed from the dock
+        // entirely. The view is still inflated so getQsb() callers (overview
+        // transitions, floating search bar math) keep a view to animate, but
+        // it is never attached to the dock and never shown.
         if (Flags.enableQsbOnHotseat()) {
             mQsb = LayoutInflater.from(context).inflate(R.layout.qsb_container_hotseat, this,
                     false);
@@ -188,8 +207,7 @@ public class Hotseat extends FrameLayout implements Insettable {
             mQsb = LayoutInflater.from(context).inflate(layoutId, this,
                     false);
         }
-
-        addView(mQsb);
+        mQsb.setVisibility(View.GONE);
 
         // Rosie Home Stage 2: fixed dock chrome. All Apps in the first cell,
         // the Dock Pocket button in the last cell, and the Dock Pocket panel
@@ -197,6 +215,10 @@ public class Hotseat extends FrameLayout implements Insettable {
         mAllAppsButton = new ImageView(context);
         mAllAppsButton.setImageResource(R.drawable.ic_apps);
         mAllAppsButton.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        // Rosie Home Stage 2.1 (F5): the button draws on its own frosted
+        // circular disc, so it is a complete icon even if a model icon sits
+        // underneath it. The white dots glyph (ic_apps) is centred in it.
+        mAllAppsButton.setBackground(RosieDock.INSTANCE.chromeDiscDrawable(getContext()));
         mAllAppsButton.setContentDescription(
                 context.getString(R.string.all_apps_button_label));
         mAllAppsButton.setOnClickListener(v -> openAllApps());
@@ -246,22 +268,8 @@ public class Hotseat extends FrameLayout implements Insettable {
         mQsbAlphaChannels = new MultiValueAlpha(mQsb, ALPHA_CHANNEL_CHANNELS_COUNT);
         mQsbAlphaChannels.setUpdateVisibility(true);
 
-        setUpBackground();
         setClipChildren(false);
         setClipToPadding(false);
-    }
-
-    private void setUpBackground() {
-        // Rosie Home Stage 2: fixed Rosie dock material. The dock background,
-        // size and insets are locked by the Sense-lock (Stage 1 removed the
-        // controls); the user cannot change the dock's look.
-        Drawable background = RosieDock.INSTANCE.backgroundDrawable(getContext());
-        InsetDrawable bg = new InsetDrawable(background,
-                RosieDock.INSTANCE.horizontalInsetPx(getContext()),
-                RosieDock.INSTANCE.verticalInsetPx(getContext()),
-                RosieDock.INSTANCE.horizontalInsetPx(getContext()),
-                RosieDock.INSTANCE.verticalInsetPx(getContext()));
-        setBackground(bg);
     }
 
     /** Opens the app drawer. */
@@ -286,12 +294,29 @@ public class Hotseat extends FrameLayout implements Insettable {
     public void openDockPocket() {
         mDockPocket.open();
         mPocketButton.setPocketOpen(true);
+        // Rosie Home Stage 2.1 (F3): the hotseat icon band hides while the
+        // pocket is open, so the pocket reads as being over the dock instead
+        // of under its icons. The dock bar and its chrome buttons stay.
+        mIconsContainer.setVisibility(View.INVISIBLE);
+        // Rosie Home Stage 2.1 (F6): make the pocket the unambiguous drop
+        // target while it is open. The drag controller checks targets in
+        // reverse add order, and the workspace pages were registered after
+        // the pocket — re-registering it last puts it first in line.
+        if (mActivity instanceof Launcher launcher) {
+            DragController dragController = launcher.getDragController();
+            dragController.removeDropTarget(mDockPocket);
+            dragController.addDropTarget(mDockPocket);
+        }
     }
 
     /** Closes the Dock Pocket. */
     public void closeDockPocket() {
+        if (!mDockPocket.isOpen()) {
+            return;
+        }
         mDockPocket.close();
         mPocketButton.setPocketOpen(false);
+        mIconsContainer.setVisibility(View.VISIBLE);
     }
 
     /** Whether the Dock Pocket is currently open. */
@@ -494,6 +519,18 @@ public class Hotseat extends FrameLayout implements Insettable {
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) getLayoutParams();
         DeviceProfile grid = mActivity.getDeviceProfile();
 
+        // Rosie Home Stage 2.1 (D1/D2): the search bar is gone, and the
+        // Dock Pocket floats in the space above the dock bar. On portrait
+        // grids the icon band sits at the top of the Hotseat (padding.top
+        // == 0), so the Hotseat grows by the pocket space and the band is
+        // pushed down by it — the dock bar stays at the bottom of the
+        // Hotseat and the pocket sits above it. Other layouts (vertical bar,
+        // fixed landscape, QSB-inline) keep the Stage 2 geometry, with the
+        // pocket over the icon band.
+        Rect padding = grid.getHotseatLayoutPadding(getContext());
+        boolean pocketAbove = isPocketAboveDock(grid);
+        int pocketSpace = pocketAbove ? pocketSpacePx(grid) : 0;
+
         if (grid.isVerticalBarLayout()) {
             mQsb.setVisibility(View.GONE);
             mPageIndicator.setVisibility(GONE);
@@ -506,16 +543,41 @@ public class Hotseat extends FrameLayout implements Insettable {
                 lp.width = grid.hotseatBarSizePx + insets.right;
             }
         } else {
-            mQsb.setVisibility(View.VISIBLE);
             lp.gravity = Gravity.BOTTOM;
             lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
-            lp.height = grid.hotseatBarSizePx;
+            lp.height = grid.hotseatBarSizePx + pocketSpace;
         }
 
-        Rect padding = grid.getHotseatLayoutPadding(getContext());
-        setPadding(padding.left, padding.top, padding.right, padding.bottom);
+        setPadding(padding.left, padding.top + pocketSpace, padding.right, padding.bottom);
         setLayoutParams(lp);
         InsettableFrameLayout.dispatchInsets(this, insets);
+    }
+
+    /**
+     * Whether the Dock Pocket floats in the space above the dock bar (D1).
+     * True on portrait grids, where the icon band sits at the top of the
+     * Hotseat; false where the band is pushed down by other layout rules
+     * (vertical bar, fixed landscape, QSB-inline), where the pocket stays
+     * over the icon band as in Stage 2.
+     */
+    private boolean isPocketAboveDock(DeviceProfile dp) {
+        if (dp.isVerticalBarLayout()) {
+            return false;
+        }
+        return dp.getHotseatLayoutPadding(getContext()).top == 0;
+    }
+
+    /**
+     * The height of the space above the dock bar that the Dock Pocket floats
+     * in: one dock-bar height plus the gap, plus the bar's top inset (the bar
+     * extends that far above the icon band).
+     */
+    private int pocketSpacePx(DeviceProfile dp) {
+        int barHeight = dp.hotseatCellHeightPx
+                + 2 * RosieDock.INSTANCE.verticalInsetPx(getContext());
+        return barHeight
+                + RosieDock.INSTANCE.verticalInsetPx(getContext())
+                + RosieDock.INSTANCE.pocketGapPx(getContext());
     }
 
     public void setWorkspace(Workspace<?> w) {
@@ -525,14 +587,9 @@ public class Hotseat extends FrameLayout implements Insettable {
         }
     }
 
-    private boolean isTouchOnQsb(MotionEvent ev) {
-        if (mQsb == null || mQsb.getVisibility() != VISIBLE) {
-            return false;
-        }
-        float x = ev.getX();
-        float y = ev.getY();
-        return x >= mQsb.getLeft() && x < mQsb.getRight()
-                && y >= mQsb.getTop() && y < mQsb.getBottom();
+    /** Top edge (in Hotseat coordinates) of the Rosie dock bar. */
+    private int getDockBarTop() {
+        return getPaddingTop() - RosieDock.INSTANCE.verticalInsetPx(getContext());
     }
 
     private MotionEvent obtainPagerEvent(MotionEvent ev) {
@@ -564,8 +621,16 @@ public class Hotseat extends FrameLayout implements Insettable {
             return false;
         }
 
+        // Rosie Home Stage 2.1: the Hotseat is taller than the dock bar — the
+        // strip above the bar belongs to the workspace while the pocket is
+        // closed. Never intercept touches there, or workspace swipes and taps
+        // in that strip would be stolen by the dock pager.
+        if (ev.getY() < getDockBarTop()) {
+            return false;
+        }
+
         int yThreshold = getMeasuredHeight() - getPaddingBottom();
-        if (ev.getY() > yThreshold || isTouchOnQsb(ev)) {
+        if (ev.getY() > yThreshold) {
             return false;
         }
 
@@ -644,15 +709,8 @@ public class Hotseat extends FrameLayout implements Insettable {
                     makeMeasureSpec(mPageIndicatorHeight, MeasureSpec.EXACTLY));
         }
 
-        int width;
-        if (dp.isQsbInline) {
-            width = dp.hotseatQsbWidth;
-        } else {
-            width = mPagedView.getMeasuredWidth();
-        }
-
-        mQsb.measure(makeMeasureSpec(Math.max(0, width), MeasureSpec.EXACTLY),
-                makeMeasureSpec(dp.getHotseatProfile().getQsbHeight(), MeasureSpec.EXACTLY));
+        // Rosie Home Stage 2.1 (D2): the search bar is not measured or laid
+        // out — it is not part of the dock any more.
 
         // Rosie Home Stage 2: measure the fixed dock chrome even when the
         // pocket is closed (GONE), so its width is known for the open
@@ -662,12 +720,32 @@ public class Hotseat extends FrameLayout implements Insettable {
                 makeMeasureSpec(iconSize, MeasureSpec.EXACTLY));
         mPocketButton.measure(makeMeasureSpec(iconSize, MeasureSpec.EXACTLY),
                 makeMeasureSpec(iconSize, MeasureSpec.EXACTLY));
+        // Rosie Home Stage 2.1 (F5): the chrome glyphs sit centred in their
+        // frosted discs, smaller than the disc itself.
+        int glyphPx = Math.round(32 * getResources().getDisplayMetrics().density);
+        int chromePadding = Math.max(0, (iconSize - glyphPx) / 2);
+        mAllAppsButton.setPadding(chromePadding, chromePadding, chromePadding, chromePadding);
+        mPocketButton.setPadding(chromePadding, chromePadding, chromePadding, chromePadding);
         int numCols = Math.max(1, dp.numShownHotseatIcons);
         mCellWidth = Math.max(1, pagerWidth / numCols);
-        mPocketWidth = mCellWidth * RosieDock.POCKET_VISIBLE_COUNT;
+        // Rosie Home Stage 2.1 (F1/F5): the dock bar is the icon band plus
+        // its vertical inset, and the pocket is as wide as four of the
+        // CellLayout's own cells.
+        int barHeight = Math.max(0, pageHeight)
+                + 2 * RosieDock.INSTANCE.verticalInsetPx(getContext());
+        int barWidth = Math.max(0, widthSize
+                - 2 * RosieDock.INSTANCE.horizontalInsetPx(getContext()));
+        mDockBarBackground.measure(makeMeasureSpec(barWidth, MeasureSpec.EXACTLY),
+                makeMeasureSpec(barHeight, MeasureSpec.EXACTLY));
+        CellLayout currentPage = getCurrentPageLayout();
+        int cellWidth = currentPage != null && currentPage.getCellWidth() > 0
+                ? currentPage.getCellWidth()
+                : mCellWidth;
+        mPocketWidth = cellWidth * RosieDock.POCKET_VISIBLE_COUNT;
+        int pocketHeight = isPocketAboveDock(dp) ? barHeight : Math.max(0, pageHeight);
         mDockPocket.measure(makeMeasureSpec(mPocketWidth, MeasureSpec.EXACTLY),
-                makeMeasureSpec(Math.max(0, pageHeight), MeasureSpec.EXACTLY));
-        mDockPocket.setCellWidth(mCellWidth);
+                makeMeasureSpec(pocketHeight, MeasureSpec.EXACTLY));
+        mDockPocket.setCellWidth(cellWidth);
     }
 
     @Override
@@ -699,46 +777,109 @@ public class Hotseat extends FrameLayout implements Insettable {
             mPageIndicator.setVisibility(GONE);
         }
 
-        int qsbMeasuredWidth = mQsb.getMeasuredWidth();
-        int left;
-        if (dp.isQsbInline) {
-            int qsbSpace = dp.hotseatBorderSpace;
-            left = Utilities.isRtl(getResources()) ? r - getPaddingRight() + qsbSpace
-                    : l + getPaddingLeft() - qsbMeasuredWidth - qsbSpace;
-        } else {
-            left = (width - qsbMeasuredWidth) / 2;
-        }
-        int right = left + qsbMeasuredWidth;
+        // Rosie Home Stage 2.1 (D2): the search bar is not laid out — it is
+        // not part of the dock any more.
 
-        int bottom = height - dp.getQsbOffsetY();
-        int top = bottom - dp.getHotseatProfile().getQsbHeight();
-        mQsb.layout(left, top, right, bottom);
-
-        // Rosie Home Stage 2: fixed chrome over the icon band. All Apps in
-        // the first cell, the Pocket button in the last cell, and the Pocket
-        // panel right-aligned over the band at the same height as the icons.
+        // Rosie Home Stage 2.1 (F1): the dock bar is a capsule around the
+        // icon band only — never the whole Hotseat. Radius is half the bar
+        // height, so it is a real curved bar at any size.
         int bandTop = paddingTop;
         int bandHeight = mPagedView.getMeasuredHeight();
+        int verticalInset = RosieDock.INSTANCE.verticalInsetPx(getContext());
+        int barTop = bandTop - verticalInset;
+        int barBottom = bandTop + bandHeight + verticalInset;
+        int barLeft = RosieDock.INSTANCE.horizontalInsetPx(getContext());
+        int barRight = width - barLeft;
+        mDockBarBackground.layout(barLeft, barTop, barRight, barBottom);
+        mDockBarBackgroundDrawable.setCornerRadius((barBottom - barTop) / 2f);
+
+        // Rosie Home Stage 2: fixed chrome over the icon band. All Apps in
+        // the first cell, the Pocket button in the last cell.
         int numCols = Math.max(1, dp.numShownHotseatIcons);
         boolean isRtl = Utilities.isRtl(getResources());
         int firstCell = isRtl ? numCols - 1 : 0;
         int lastCell = isRtl ? 0 : numCols - 1;
-        layoutDockButton(mAllAppsButton, paddingLeft, bandTop, bandHeight,
-                firstCell, dp.iconSizePx);
-        layoutDockButton(mPocketButton, paddingLeft, bandTop, bandHeight,
-                lastCell, dp.iconSizePx);
-        int pocketRight = isRtl ? paddingLeft + mPocketWidth : width - paddingRight;
-        int pocketLeft = pocketRight - mPocketWidth;
-        mDockPocket.layout(pocketLeft, bandTop, pocketRight, bandTop + bandHeight);
+        layoutDockButton(mAllAppsButton, firstCell, dp.iconSizePx);
+        layoutDockButton(mPocketButton, lastCell, dp.iconSizePx);
+
+        // Rosie Home Stage 2.1 (D1/F3): the Dock Pocket floats ABOVE the
+        // dock bar — same height and material, right-aligned with the bar
+        // (left-aligned in RTL) — never on top of it. Where the layout
+        // cannot give it space above the bar, it stays over the icon band
+        // as in Stage 2.
+        int barHeight = barBottom - barTop;
+        int pocketTop;
+        int pocketBottom;
+        if (isPocketAboveDock(dp)) {
+            pocketBottom = barTop - RosieDock.INSTANCE.pocketGapPx(getContext());
+            pocketTop = Math.max(0, pocketBottom - barHeight);
+        } else {
+            pocketTop = bandTop;
+            pocketBottom = bandTop + bandHeight;
+        }
+        int pocketLeft;
+        int pocketRight;
+        if (isRtl) {
+            pocketLeft = barLeft;
+            pocketRight = pocketLeft + mPocketWidth;
+        } else {
+            pocketRight = barRight;
+            pocketLeft = pocketRight - mPocketWidth;
+        }
+        mDockPocket.layout(pocketLeft, pocketTop, pocketRight, pocketBottom);
     }
 
-    /** Centres a dock chrome button in one hotseat cell of the icon band. */
-    private void layoutDockButton(View button, int bandLeft, int bandTop, int bandHeight,
-            int cell, int iconSize) {
-        int cellLeft = bandLeft + cell * mCellWidth;
-        int left = cellLeft + (mCellWidth - iconSize) / 2;
-        int top = bandTop + (bandHeight - iconSize) / 2;
-        button.layout(left, top, left + iconSize, top + iconSize);
+    /**
+     * Centres a dock chrome button on the icon that belongs in one hotseat
+     * cell (F5). The centre comes from the current page CellLayout's own
+     * cell geometry — never from a hand-rolled cell width — so the button
+     * sits exactly where a model icon in that cell would sit.
+     */
+    private void layoutDockButton(View button, int cell, int iconSize) {
+        int[] center = cellIconCenter(cell);
+        int half = iconSize / 2;
+        button.layout(center[0] - half, center[1] - half, center[0] + half, center[1] + half);
+    }
+
+    /**
+     * Centre (in Hotseat coordinates) of the icon that belongs in hotseat
+     * cell {@code cell}. Uses the current page's cell geometry, refined with
+     * a real row-0 icon when one exists: a hotseat icon's glyph sits above
+     * the cell centre when the cell reserves label space, so the chrome
+     * button must sit on the glyph, not on the cell centre.
+     */
+    private int[] cellIconCenter(int cell) {
+        CellLayout page = getCurrentPageLayout();
+        int[] center = new int[2];
+        if (page != null) {
+            page.cellToCenterPoint(cell, 0, center);
+            int numCols = Math.max(1, mActivity.getDeviceProfile().numShownHotseatIcons);
+            ShortcutAndWidgetContainer container = page.getShortcutsAndWidgets();
+            for (int x = 0; x < numCols; x++) {
+                View child = page.getChildAt(x, 0);
+                if (child instanceof BubbleTextView icon) {
+                    Rect bounds = new Rect();
+                    icon.getWorkspaceVisualDragBounds(bounds);
+                    if (!bounds.isEmpty()) {
+                        int[] siblingCell = new int[2];
+                        page.cellToCenterPoint(x, 0, siblingCell);
+                        int iconCx = container.getLeft() + child.getLeft() + bounds.centerX();
+                        int iconCy = container.getTop() + child.getTop() + bounds.centerY();
+                        center[0] += iconCx - siblingCell[0];
+                        center[1] = iconCy;
+                    }
+                    break;
+                }
+            }
+            // CellLayout coordinates -> Hotseat coordinates. The page fills
+            // the paged view, which sits inside the icons container.
+            center[0] += getPaddingLeft();
+            center[1] += getPaddingTop();
+            return center;
+        }
+        center[0] = getPaddingLeft() + cell * mCellWidth + mCellWidth / 2;
+        center[1] = getPaddingTop() + mPagedView.getMeasuredHeight() / 2;
+        return center;
     }
 
     /**

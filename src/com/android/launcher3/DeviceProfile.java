@@ -919,19 +919,19 @@ public class DeviceProfile {
                     + getHotseatProfile().getBarWorkspaceSpacePx()
                     + space;
         } else if (isQsbInline) {
-            hotseatBarSizePx = Math.max(hotseatIconSizePx, getHotseatProfile().getQsbVisualHeight())
+            // Rosie Home Stage 2.1 (D2): the search bar is removed from the
+            // dock entirely, so the QSB contributes no height anywhere.
+            hotseatBarSizePx = hotseatIconSizePx
                     + hotseatBarBottomSpacePx
                     + extraRowsHeight;
         } else if (isQsbOnTop()) { // LC-Note: isQsbOnTop, this usually is a foldable device, not a tablet
+            // Rosie Home Stage 2.1 (D2): no QSB in the dock (see above).
             hotseatBarSizePx = hotseatIconSizePx
-                    + hotseatQsbSpace
-                    + getHotseatProfile().getQsbVisualHeight()
                     + hotseatBarBottomSpacePx
                     + extraRowsHeight;
         } else {
+            // Rosie Home Stage 2.1 (D2): no QSB in the dock (see above).
             hotseatBarSizePx = hotseatIconSizePx
-                    + hotseatQsbSpace
-                    + getHotseatProfile().getQsbVisualHeight()
                     + hotseatBarBottomSpacePx
                     + space
                     + extraRowsHeight;
@@ -2058,19 +2058,19 @@ public class DeviceProfile {
     }
 
     /**
-     * Returns the number of pixels the hotseat icons or QSB vertical center is translated from the
+     * Returns the number of pixels the hotseat icons vertical center is translated from the
      * bottom of the screen.
+     *
+     * Rosie Home Stage 2.1 (D2): there is no QSB in the dock, so the bubble
+     * bar always aligns with the hotseat icons — never with a search bar.
+     * The QSB terms are dropped from the old formula; because
+     * hotseatBarSizePx no longer includes them either, the result is the
+     * same physical position as before.
      */
     public int getBubbleBarVerticalCenterForHome() {
-        if (shouldAlignBubbleBarWithHotseat()) {
-            return hotseatBarSizePx
-                    - (isQsbInline ? 0 : getHotseatProfile().getQsbVisualHeight())
-                    - hotseatQsbSpace
-                    - (hotseatCellHeightPx / 2)
-                    + ((hotseatCellHeightPx - iconSizePx) / 2);
-        } else {
-            return hotseatBarSizePx - (getHotseatProfile().getQsbVisualHeight() / 2);
-        }
+        return hotseatBarSizePx
+                - (hotseatCellHeightPx / 2)
+                + ((hotseatCellHeightPx - iconSizePx) / 2);
     }
 
     /** Returns whether bubble bar should be aligned with the hotseat. */

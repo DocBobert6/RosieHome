@@ -60,7 +60,7 @@ data object AppDrawer : PreferenceRootRoute, PreferenceDeepLink {
 
 // technically the search screen, selectedId selects the default tab inside this
 @Serializable
-data class Search(val selectedId: SearchRoute = SearchRoute.DOCK_SEARCH) :
+data class Search(val selectedId: SearchRoute = SearchRoute.DRAWER_SEARCH) :
     PreferenceRootRoute,
     PreferenceDeepLink {
     override val deepLink = "$URI/search"
@@ -90,14 +90,6 @@ data object About : PreferenceRootRoute, PreferenceDeepLink {
 data object ExperimentalFeatures : PreferenceRootRoute, PreferenceDeepLink {
     override val deepLink = "$URI/experimental-features"
 }
-
-@Serializable
-data object Predictions : PreferenceRoute, PreferenceDeepLink {
-    override val deepLink = "$URI/predictions"
-}
-
-@Serializable
-data object DismissedPredictionApps : PreferenceRoute
 
 @Serializable
 data object DebugMenu : PreferenceRootRoute
@@ -132,10 +124,6 @@ data object HomeScreenPopupEditor : PreferenceRoute, PreferenceDeepLink {
 }
 
 // Dock section routes
-@Serializable
-data object DockSearchProvider : PreferenceRoute, PreferenceDeepLink {
-    override val deepLink = "$URI/dock-search-provider"
-}
 
 // App Drawer section routes
 @Serializable

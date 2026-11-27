@@ -31,9 +31,10 @@ import com.android.launcher3.R
  * Rosie Home Stage 1 (Sense-lock): the Rosie dock is always present with the Sense
  * layout. The dock background, size/height, row count, page count and remove-dock
  * controls were removed; their values stay at the built-in defaults
- * (hotseat on, 1 row, 1 page, device-default columns). The search bar stays
- * toggleable via the dock search settings (hotseat mode: Lawnchair/Google search
- * shows it, Disabled hides it while the dock icons stay).
+ * (hotseat on, 1 row, 1 page, device-default columns).
+ *
+ * Rosie Home Stage 2.1 (D2): the search bar is removed from the dock
+ * entirely — there is no dock search setting any more.
  */
 @Composable
 fun DockPreferences(modifier: Modifier = Modifier) {
@@ -44,7 +45,6 @@ fun DockPreferences(modifier: Modifier = Modifier) {
         backArrowVisible = !LocalIsExpandedScreen.current,
         modifier = modifier,
     ) {
-        SearchBarPreference(SearchRoute.DOCK_SEARCH)
         PreferenceGroup(heading = stringResource(id = R.string.icons)) {
             SwitchPreference(
                 adapter = prefs2.enableLabelInDock.getAdapter(),

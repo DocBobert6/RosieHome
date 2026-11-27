@@ -6,14 +6,16 @@ import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.util.AttributeSet
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -26,12 +28,18 @@ import com.android.launcher3.touch.ItemClickHandler
 import com.android.launcher3.views.ActivityContext
 
 /**
- * Rosie Home Stage 2 — the Dock Pocket.
+ * Rosie Home Stage 2 — the Dock Pocket, revised in Stage 2.1.
  *
- * The second dock that expands left from the right dock button, curved
- * perfectly over the main dock: same Rosie material, same height, four apps
- * shown and horizontally scrollable for more. Tap the pocket button again
- * (or anywhere else) to close it.
+ * The second dock that floats above the main dock (D1): same Rosie material
+ * and height, curved perfectly, four apps shown and horizontally scrollable
+ * for more. Tapping the pocket button again (or anywhere else) closes it.
+ *
+ * Stage 2.1 fixes: the pocket is opaque so the hotseat cannot show through
+ * it, it owns its area (taps inside it never reach the dock), the hotseat
+ * icon band hides while it is open, the empty state is a centred icon +
+ * text, the store is ordered and refresh() never wipes the seed on a
+ * transient resolve failure, and drops resolve the app even when the drag
+ * carries no target component.
  *
  * Contents are an ordered list of apps in [DockPocketStore]. Drag an app
  * from the drawer onto the pocket (or onto the pocket button while it is
@@ -51,11 +59,31 @@ class DockPocketView @JvmOverloads constructor(
         isHorizontalScrollBarEnabled = false
         isLongClickable = true
     }
-    private val emptyView = TextView(context).apply {
-        text = context.getString(R.string.rosie_dock_pocket_empty)
+    private val emptyView = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
-        setTextColor(Color.WHITE)
-        textSize = 13f
+        isClickable = true
+        addView(
+            ImageView(context).apply {
+                setImageResource(R.drawable.ic_rosie_pocket)
+                setColorFilter(Color.WHITE)
+                layoutParams = LinearLayout.LayoutParams(
+                    dpToPx(32f).toInt(),
+                    dpToPx(32f).toInt(),
+                ).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    bottomMargin = dpToPx(4f).toInt()
+                }
+            },
+        )
+        addView(
+            TextView(context).apply {
+                text = context.getString(R.string.rosie_dock_pocket_empty)
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                textSize = 14f
+            },
+        )
     }
     private val adapter = PocketAdapter()
     private val touchHelper = ItemTouchHelper(PocketTouchCallback())
@@ -71,8 +99,18 @@ class DockPocketView @JvmOverloads constructor(
             adapter.notifyDataSetChanged()
         }
 
+    /** Last measured height, for the capsule background radius. */
+    private var barHeightPx: Int = 0
+
+    /** Whether the drag-highlight rim is currently shown. */
+    private var highlighted: Boolean = false
+
     init {
-        background = RosieDock.backgroundDrawable(context)
+        // The pocket owns its area: taps on its empty space are consumed
+        // here and never fall through to the hotseat icons underneath.
+        isClickable = true
+        isFocusable = true
+        refreshBackground()
         addView(
             recyclerView,
             LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
@@ -93,12 +131,31 @@ class DockPocketView @JvmOverloads constructor(
         visibility = GONE
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        if (h != barHeightPx) {
+            barHeightPx = h
+            refreshBackground()
+        }
+    }
+
+    /** The capsule background: radius is half the bar height. */
+    private fun refreshBackground() {
+        val radius = if (barHeightPx > 0) barHeightPx / 2f else Float.NaN
+        background = RosieDock.backgroundDrawable(context, highlighted, radius)
+    }
+
     /** Width of one app cell; set by the parent dock when it lays out. */
     fun setCellWidth(px: Int) {
         adapter.cellWidthPx = px
     }
 
-    /** Re-reads the store and re-renders. Uninstalled apps drop out. */
+    /**
+     * Re-reads the store and re-renders. Non-destructive: an app that fails
+     * to resolve is kept in the store and simply not shown, unless its
+     * package is proven uninstalled — a transient failure must never wipe
+     * the seed or the user's list.
+     */
     fun refresh() {
         DockPocketStore.seedIfNeeded(context)
         val components = DockPocketStore.getComponents(context)
@@ -106,8 +163,15 @@ class DockPocketView @JvmOverloads constructor(
         val pairs = items.mapNotNull { info -> info.componentName?.let { it to info } }
         val resolved = pairs.map { it.first }
         val resolvedItems = pairs.map { it.second }
-        if (resolved.size != components.size) {
-            DockPocketStore.setComponents(context, resolved)
+        val unresolved = components - resolved.toSet()
+        if (unresolved.isNotEmpty()) {
+            val gone = unresolved.filter { DockPocketStore.isProvenUninstalled(context, it) }
+            if (gone.isNotEmpty()) {
+                Log.i(TAG, "Refresh: pruning proven-uninstalled pocket apps: $gone")
+                DockPocketStore.setComponents(context, components - gone.toSet())
+            } else {
+                Log.w(TAG, "Refresh: ${unresolved.size} pocket apps did not resolve; keeping them")
+            }
         }
         adapter.submit(resolved, resolvedItems)
         emptyView.visibility = if (resolvedItems.isEmpty()) VISIBLE else GONE
@@ -155,24 +219,44 @@ class DockPocketView @JvmOverloads constructor(
     override fun isDropEnabled(): Boolean = isOpen
 
     override fun acceptDrop(dragObject: DropTarget.DragObject): Boolean {
-        val component = dragObject.dragInfo?.targetComponent ?: return false
-        return !DockPocketStore.getComponents(context).contains(component)
+        // Any drop we can resolve is accepted here; a duplicate is reported
+        // visibly in onDrop instead of failing silently.
+        return DockPocketStore.resolveDropComponent(context, dragObject.dragInfo) != null
     }
 
     override fun onDragEnter(dragObject: DropTarget.DragObject) {
-        background = RosieDock.backgroundDrawable(context, highlighted = true)
+        highlighted = true
+        refreshBackground()
     }
 
     override fun onDragOver(dragObject: DropTarget.DragObject) = Unit
 
     override fun onDragExit(dragObject: DropTarget.DragObject) {
-        background = RosieDock.backgroundDrawable(context)
+        highlighted = false
+        refreshBackground()
     }
 
     override fun onDrop(dragObject: DropTarget.DragObject, options: DragOptions) {
-        val component = dragObject.dragInfo?.targetComponent ?: return
-        background = RosieDock.backgroundDrawable(context)
-        if (DockPocketStore.addComponent(context, component)) refresh()
+        highlighted = false
+        refreshBackground()
+        val component = DockPocketStore.resolveDropComponent(context, dragObject.dragInfo)
+        if (component == null) {
+            Toast.makeText(
+                context,
+                R.string.rosie_dock_pocket_cannot_add,
+                Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
+        if (!DockPocketStore.addComponent(context, component)) {
+            Toast.makeText(
+                context,
+                R.string.rosie_dock_pocket_already_added,
+                Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
+        refresh()
     }
 
     override fun prepareAccessibilityDrop() = Unit
@@ -316,4 +400,8 @@ class DockPocketView @JvmOverloads constructor(
         dp,
         context.resources.displayMetrics,
     )
+
+    companion object {
+        private const val TAG = "RosieDockPocket"
+    }
 }

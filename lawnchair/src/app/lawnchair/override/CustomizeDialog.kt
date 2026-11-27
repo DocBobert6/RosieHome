@@ -34,14 +34,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lawnchair.BlankActivity
-import app.lawnchair.gestures.type.GestureType
-import app.lawnchair.launcher
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.preferences.PreferenceActivity
-import app.lawnchair.ui.preferences.components.AppGesturePreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.ClickableIcon
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
@@ -49,7 +46,6 @@ import app.lawnchair.ui.preferences.navigation.SelectIcon
 import app.lawnchair.ui.util.addIfNotNull
 import app.lawnchair.util.navigationBarsOrDisplayCutoutPadding
 import com.android.launcher3.LauncherAppState
-import com.android.launcher3.LauncherState
 import com.android.launcher3.R
 import com.android.launcher3.util.ComponentKey
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
@@ -201,21 +197,10 @@ fun CustomizeAppDialog(
                 },
             )
         }
-        if (context.launcher.stateManager.state != LauncherState.ALL_APPS) {
-            PreferenceGroup(heading = stringResource(R.string.gestures_label)) {
-                listOf(
-                    GestureType.SWIPE_UP,
-                    GestureType.SWIPE_DOWN,
-                    GestureType.SWIPE_LEFT,
-                    GestureType.SWIPE_RIGHT,
-                ).map { gestureType ->
-                    AppGesturePreference(
-                        componentKey,
-                        gestureType,
-                        stringResource(id = gestureType.labelResId),
-                    )
-                }
-            }
-        }
+        // Rosie Home Stage 2.1 (Sense-lock): per-icon swipe gestures are
+        // locked — the gesture pickers that used to sit here are removed,
+        // and BubbleTextView no longer attaches the per-icon gesture
+        // listener at all, so any gesture stored before the lock cannot
+        // fire either.
     }
 }

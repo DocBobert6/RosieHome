@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.annotation.WorkerThread
+import app.lawnchair.predictions.NoPredictor
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import com.android.launcher3.InvariantDeviceProfile
@@ -13,6 +14,7 @@ import com.android.launcher3.model.PredictedItemFactory
 import com.android.launcher3.model.QuickstepModelDelegate
 import com.android.launcher3.pm.UserCache
 import com.android.launcher3.util.Executors.MODEL_EXECUTOR
+import com.patrykmichalik.opto.core.setBlocking
 import javax.inject.Inject
 import javax.inject.Named
 import kotlinx.coroutines.CoroutineName
@@ -45,7 +47,24 @@ class LawnchairModelDelegate @Inject constructor(
     @WorkerThread
     override fun workspaceLoadComplete() {
         super.workspaceLoadComplete()
+        lockPredictionsOffOnce()
         registerPredictionModeChanged()
+    }
+
+    /**
+     * Rosie Home Stage 2.1 (D3): predictions are off everywhere, locked.
+     * A config-default change alone cannot affect existing installs — they
+     * already have "lawnchair" stored — so the stored preference is
+     * migrated (cleared) here, once, on first load after the update. The
+     * Predictions settings screen is removed, so nothing can turn them
+     * back on.
+     */
+    @WorkerThread
+    private fun lockPredictionsOffOnce() {
+        if (prefs2.rosiePredictionsLocked.firstCached()) return
+        prefs2.predictionMode.setBlocking(NoPredictor)
+        prefs2.enableGlobalPrediction.setBlocking(false)
+        prefs2.rosiePredictionsLocked.setBlocking(true)
     }
 
     @WorkerThread

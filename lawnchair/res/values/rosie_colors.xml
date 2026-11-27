@@ -8,9 +8,12 @@
 -->
 <resources>
     <color name="rosie_accent_blue">#33B5E5</color>
-    <color name="rosie_dock_fill_light">#5FFFFFFF</color>
-    <color name="rosie_dock_fill_dark">#73000000</color>
-    <color name="rosie_dock_rim_light">#8CFFFFFF</color>
+    <!-- Rosie Home Stage 2.1: near-opaque until the real backdrop blur
+         lands (plan Tier 3 fallback). The 37%-white fill shipped in Stage 2
+         read as flat mid-grey over the wallpaper, not frost. -->
+    <color name="rosie_dock_fill_light">#DBFFFFFF</color>
+    <color name="rosie_dock_fill_dark">#DB000000</color>
+    <color name="rosie_dock_rim_light">#CCFFFFFF</color>
     <color name="rosie_dock_rim_dark">#40FFFFFF</color>
     <color name="rosie_dock_highlight_fill_light">#8CFFFFFF</color>
     <color name="rosie_dock_highlight_fill_dark">#8C000000</color>

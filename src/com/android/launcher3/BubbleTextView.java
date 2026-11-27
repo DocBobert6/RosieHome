@@ -800,7 +800,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
 
     /** Lawnchair: Get supported swipe target which are within workspace or within folder */
     private boolean shouldSupportIconSwipeGestures() {
-        return mDisplay == DISPLAY_WORKSPACE || mDisplay == DISPLAY_FOLDER;
+        // Rosie Home Stage 2.1 (Sense-lock): per-icon swipe gestures are
+        // locked. No icon ever gets a gesture listener, so no per-icon swipe
+        // gesture — including any stored before the lock — can fire.
+        return false;
     }
 
     void setStayPressed(boolean stayPressed) {

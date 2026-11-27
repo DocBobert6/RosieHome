@@ -42,7 +42,7 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import app.lawnchair.ui.preferences.PreferenceActivity;
-import app.lawnchair.ui.preferences.navigation.Predictions;
+import app.lawnchair.ui.preferences.navigation.Root;
 
 /**
  * Controller class for managing user onboaridng flow for hybrid hotseat
@@ -250,7 +250,11 @@ public class HotseatEduController {
 
     // LC-Note: Start Lawnchair prediction settings instead of AOSP
     public static Intent getLawnchairSettingsIntent(Context context) {
-        return PreferenceActivity.createIntent(context, Predictions.INSTANCE)
+        // Rosie Home Stage 2.1 (D3): predictions are off and locked, and the
+        // Predictions settings screen is removed. The hotseat education flow
+        // cannot trigger without predictions, but its settings link now opens
+        // the settings dashboard instead of a deleted screen.
+        return PreferenceActivity.createIntent(context, Root.INSTANCE)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
 
