@@ -10,7 +10,7 @@ import android.provider.MediaStore
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import com.android.launcher3.LauncherAppState
-import com.android.launcher3.icons.cache.CacheLookupFlag.DEFAULT_LOOKUP_FLAG
+import com.android.launcher3.icons.cache.CacheLookupFlag
 import com.android.launcher3.model.data.AppInfo
 import com.patrykmichalik.opto.core.setBlocking
 
@@ -26,13 +26,12 @@ object DockPocketStore {
     private fun prefs(context: Context) = PreferenceManager2.getInstance(context)
 
     /** Ordered pocket contents, skipping anything that no longer resolves. */
-    fun getComponents(context: Context): List<ComponentName> =
-        prefs(context).dockPocketApps.firstCached()
-            .mapNotNull { ComponentName.unflattenFromString(it) }
+    fun getComponents(context: Context): List<ComponentName> = prefs(context).dockPocketApps.firstCached()
+        .mapNotNull { ComponentName.unflattenFromString(it) }
 
     fun setComponents(context: Context, components: List<ComponentName>) {
         prefs(context).dockPocketApps.setBlocking(
-            components.map { it.flattenToString() }.toSet()
+            components.map { it.flattenToString() }.toSet(),
         )
     }
 
@@ -80,28 +79,26 @@ object DockPocketStore {
         if (seeded.isNotEmpty()) setComponents(context, seeded)
     }
 
-    private fun resolveIntentActivity(context: Context, intent: Intent): ComponentName? =
-        try {
-            context.packageManager.queryIntentActivities(intent, 0)
-                .firstOrNull()?.activityInfo
-                ?.let { ComponentName(it.packageName, it.name) }
-        } catch (_: Exception) {
-            null
-        }
+    private fun resolveIntentActivity(context: Context, intent: Intent): ComponentName? = try {
+        context.packageManager.queryIntentActivities(intent, 0)
+            .firstOrNull()?.activityInfo
+            ?.let { ComponentName(it.packageName, it.name) }
+    } catch (_: Exception) {
+        null
+    }
 
     /** Resolves a stored component to a launchable [AppInfo], or null. */
-    fun resolveAppInfo(context: Context, component: ComponentName): AppInfo? =
-        try {
-            val user = Process.myUserHandle()
-            val launcherApps = context.getSystemService(LauncherApps::class.java)
-                ?: return null
-            val activity = launcherApps.getActivityList(component.packageName, user)
-                .firstOrNull { it.componentName == component } ?: return null
-            val info = AppInfo(context, activity, user)
-            LauncherAppState.getInstance(context).iconCache
-                .getTitleAndIcon(info, activity, DEFAULT_LOOKUP_FLAG)
-            info
-        } catch (_: Exception) {
-            null
-        }
+    fun resolveAppInfo(context: Context, component: ComponentName): AppInfo? = try {
+        val user = Process.myUserHandle()
+        val launcherApps = context.getSystemService(LauncherApps::class.java)
+            ?: return null
+        val activity = launcherApps.getActivityList(component.packageName, user)
+            .firstOrNull { it.componentName == component } ?: return null
+        val info = AppInfo(context, activity, user)
+        LauncherAppState.getInstance(context).iconCache
+            .getTitleAndIcon(info, activity, CacheLookupFlag.DEFAULT_LOOKUP_FLAG)
+        info
+    } catch (_: Exception) {
+        null
+    }
 }

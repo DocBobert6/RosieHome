@@ -22,7 +22,8 @@ class DockPocketButton @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyle: Int = 0,
-) : AppCompatImageView(context, attrs, defStyle), DropTarget {
+) : AppCompatImageView(context, attrs, defStyle),
+    DropTarget {
 
     /** Wired by the parent dock. */
     interface PocketController {

@@ -36,18 +36,17 @@ object RosieDock {
     /** Open/close animation length, ms. Restrained spring motion. */
     const val POCKET_ANIM_DURATION_MS = 250L
 
-    fun isNightMode(context: Context): Boolean =
-        context.resources.configuration.uiMode and
-            Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    fun isNightMode(context: Context): Boolean = context.resources.configuration.uiMode and
+        Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
 
     /** Sense 4+ blue accent. */
-    fun accentColor(context: Context): Int =
-        ContextCompat.getColor(context, R.color.rosie_accent_blue)
+    fun accentColor(context: Context): Int = ContextCompat.getColor(context, R.color.rosie_accent_blue)
 
-    private fun dpToPx(context: Context, dp: Float): Float =
-        TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP, dp, context.resources.displayMetrics
-        )
+    private fun dpToPx(context: Context, dp: Float): Float = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_DIP,
+        dp,
+        context.resources.displayMetrics,
+    )
 
     /**
      * The frosted dock background: translucent fill, thin light rim, large
@@ -60,18 +59,19 @@ object RosieDock {
         val rimRes = if (night) R.color.rosie_dock_rim_dark else R.color.rosie_dock_rim_light
         val drawable = GradientDrawable()
         drawable.setColor(ContextCompat.getColor(context, fillRes))
-        val rimColor = if (highlighted) accentColor(context)
-        else ContextCompat.getColor(context, rimRes)
+        val rimColor = if (highlighted) {
+            accentColor(context)
+        } else {
+            ContextCompat.getColor(context, rimRes)
+        }
         drawable.setStroke(dpToPx(context, RIM_WIDTH_DP).toInt(), rimColor)
         drawable.cornerRadius = dpToPx(context, CORNER_RADIUS_DP)
         return drawable
     }
 
-    fun horizontalInsetPx(context: Context): Int =
-        dpToPx(context, INSET_HORIZONTAL_DP.toFloat()).toInt()
+    fun horizontalInsetPx(context: Context): Int = dpToPx(context, INSET_HORIZONTAL_DP.toFloat()).toInt()
 
-    fun verticalInsetPx(context: Context): Int =
-        dpToPx(context, INSET_VERTICAL_DP.toFloat()).toInt()
+    fun verticalInsetPx(context: Context): Int = dpToPx(context, INSET_VERTICAL_DP.toFloat()).toInt()
 
     fun cornerRadiusPx(context: Context): Float = dpToPx(context, CORNER_RADIUS_DP)
 }

@@ -42,7 +42,8 @@ class DockPocketView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyle: Int = 0,
-) : FrameLayout(context, attrs, defStyle), DropTarget {
+) : FrameLayout(context, attrs, defStyle),
+    DropTarget {
 
     private val recyclerView = RecyclerView(context).apply {
         layoutManager = LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false)
@@ -102,13 +103,15 @@ class DockPocketView @JvmOverloads constructor(
         DockPocketStore.seedIfNeeded(context)
         val components = DockPocketStore.getComponents(context)
         val items = components.mapNotNull { DockPocketStore.resolveAppInfo(context, it) }
-        val resolved = items.map { it.componentName }
+        val pairs = items.mapNotNull { info -> info.componentName?.let { it to info } }
+        val resolved = pairs.map { it.first }
+        val resolvedItems = pairs.map { it.second }
         if (resolved.size != components.size) {
             DockPocketStore.setComponents(context, resolved)
         }
-        adapter.submit(resolved, items)
-        emptyView.visibility = if (items.isEmpty()) VISIBLE else GONE
-        recyclerView.visibility = if (items.isEmpty()) GONE else VISIBLE
+        adapter.submit(resolved, resolvedItems)
+        emptyView.visibility = if (resolvedItems.isEmpty()) VISIBLE else GONE
+        recyclerView.visibility = if (resolvedItems.isEmpty()) GONE else VISIBLE
     }
 
     fun open() {
@@ -194,7 +197,8 @@ class DockPocketView @JvmOverloads constructor(
             recyclerView: RecyclerView,
             viewHolder: RecyclerView.ViewHolder,
         ): Int = makeMovementFlags(
-            ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT, 0
+            ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT,
+            0,
         )
 
         override fun onMove(
@@ -246,7 +250,8 @@ class DockPocketView @JvmOverloads constructor(
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): PocketViewHolder {
             val root = FrameLayout(context).apply {
                 layoutParams = RecyclerView.LayoutParams(
-                    cellWidthPx, ViewGroup.LayoutParams.MATCH_PARENT
+                    cellWidthPx,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
                 )
             }
             val iconSize = iconSizePx()
@@ -262,7 +267,9 @@ class DockPocketView @JvmOverloads constructor(
             }
             val remove = ImageView(context).apply {
                 layoutParams = FrameLayout.LayoutParams(
-                    badgeSize, badgeSize, Gravity.TOP or Gravity.END
+                    badgeSize,
+                    badgeSize,
+                    Gravity.TOP or Gravity.END,
                 ).apply { setMargins(0, dpToPx(4f).toInt(), dpToPx(4f).toInt(), 0) }
                 setImageResource(R.drawable.ic_close)
                 setColorFilter(Color.WHITE)
@@ -304,8 +311,9 @@ class DockPocketView @JvmOverloads constructor(
         return if (size > 0) size else dpToPx(56f).toInt()
     }
 
-    private fun dpToPx(dp: Float): Float =
-        TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP, dp, context.resources.displayMetrics
-        )
+    private fun dpToPx(dp: Float): Float = TypedValue.applyDimension(
+        TypedValue.COMPLEX_UNIT_DIP,
+        dp,
+        context.resources.displayMetrics,
+    )
 }
