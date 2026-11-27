@@ -1,20 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <include domain="database" path="launcher.db" />
-    <include domain="database" path="launcher_5_by_8.db" />
-    <include domain="database" path="launcher_6_by_5.db" />
-    <include domain="database" path="launcher_5_by_6.db" />
-    <include domain="database" path="launcher_4_by_7.db" />
-    <include domain="database" path="launcher_4_by_6.db" />
-    <include domain="database" path="launcher_4_by_5.db" />
-    <include domain="database" path="launcher_4_by_4.db" />
-    <include domain="database" path="launcher_3_by_3.db" />
-    <include domain="database" path="launcher_2_by_2.db" />
-    <include domain="database" path="launcher_7_by_3.db" />
-    <include domain="database" path="launcher_7_by_4.db" />
-    <include domain="database" path="launcher_7_by_7.db" />
-    <include domain="database" path="launcher_8_by_3.db" />
+    <!-- Rosie Home Stage 2.2 (D8): the launcher database is EXCLUDED from
+         Auto Backup. Android restores launcher.db on uninstall + reinstall
+         while the DataStore prefs start fresh, so a "fresh install" was
+         never fresh (Stage 2.1 R6) and the restored DB's hotseat rows sat
+         under the fixed chrome buttons. The first-run reset
+         (RosieFirstRunFix) clears hotseat rows on installs that already
+         carry a restored DB. Everything else in the scheme is unchanged. -->
     <include domain="sharedpref" path="com.android.launcher3.prefs.xml" />
     <include domain="file" path="downgrade_schema.json" />
 

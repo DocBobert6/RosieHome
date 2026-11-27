@@ -28,7 +28,7 @@ import com.android.launcher3.touch.ItemClickHandler
 import com.android.launcher3.views.ActivityContext
 
 /**
- * Rosie Home Stage 2 — the Dock Pocket, revised in Stage 2.1.
+ * Rosie Home Stage 2 — the Dock Pocket, revised in Stage 2.1 and 2.2.
  *
  * The second dock that floats above the main dock (D1): same Rosie material
  * and height, curved perfectly, four apps shown and horizontally scrollable
@@ -41,12 +41,20 @@ import com.android.launcher3.views.ActivityContext
  * transient resolve failure, and drops resolve the app even when the drag
  * carries no target component.
  *
+ * Stage 2.2 (D6/D10): this view is now the BASE for [RosiePocketView],
+ * the pocket's new home as a sibling of [RosieDockView] in the DragLayer
+ * (the old Hotseat parent is gone; the Hotseat survives only as a detached
+ * shim that never displays this view). The pocket is EMPTY by default —
+ * there is no seed any more — and the empty state sits on its own dark
+ * scrim chip so the white text reads on the near-white light fill.
+ * Drop attempts are logged (accept/reject + reason) on tag RosieDockPocket.
+ *
  * Contents are an ordered list of apps in [DockPocketStore]. Drag an app
  * from the drawer onto the pocket (or onto the pocket button while it is
  * closed) to add it. Long-press an icon to drag it to a new spot;
  * long-press empty space in the pocket to show the remove badges.
  */
-class DockPocketView @JvmOverloads constructor(
+open class DockPocketView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyle: Int = 0,
@@ -63,6 +71,18 @@ class DockPocketView @JvmOverloads constructor(
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         isClickable = true
+        // Stage 2.2: the empty state sits on its own dark scrim chip, so
+        // the white icon + text read on the near-white light fill (white
+        // on near-white was unreadable in Stage 2.1, R3). The chip is
+        // wrap-content and centred; the pocket fill shows around it.
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(Color.argb(0x66, 0x00, 0x00, 0x00))
+            cornerRadius = dpToPx(16f)
+        }
+        val chipPaddingH = dpToPx(16f).toInt()
+        val chipPaddingV = dpToPx(8f).toInt()
+        setPadding(chipPaddingH, chipPaddingV, chipPaddingH, chipPaddingV)
         addView(
             ImageView(context).apply {
                 setImageResource(R.drawable.ic_rosie_pocket)
@@ -117,7 +137,11 @@ class DockPocketView @JvmOverloads constructor(
         )
         addView(
             emptyView,
-            LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+            LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER,
+            ),
         )
         recyclerView.adapter = adapter
         touchHelper.attachToRecyclerView(recyclerView)
@@ -157,7 +181,8 @@ class DockPocketView @JvmOverloads constructor(
      * the seed or the user's list.
      */
     fun refresh() {
-        DockPocketStore.seedIfNeeded(context)
+        // Stage 2.2 (D10): no seed — the pocket is empty by default and
+        // holds only apps the user drags in.
         val components = DockPocketStore.getComponents(context)
         val items = components.mapNotNull { DockPocketStore.resolveAppInfo(context, it) }
         val pairs = items.mapNotNull { info -> info.componentName?.let { it to info } }
@@ -178,7 +203,7 @@ class DockPocketView @JvmOverloads constructor(
         recyclerView.visibility = if (resolvedItems.isEmpty()) GONE else VISIBLE
     }
 
-    fun open() {
+    open fun open() {
         if (isOpen) return
         isOpen = true
         refresh()
@@ -193,7 +218,7 @@ class DockPocketView @JvmOverloads constructor(
             .start()
     }
 
-    fun close() {
+    open fun close() {
         if (!isOpen) return
         isOpen = false
         editMode = false
@@ -220,11 +245,21 @@ class DockPocketView @JvmOverloads constructor(
 
     override fun acceptDrop(dragObject: DropTarget.DragObject): Boolean {
         // Any drop we can resolve is accepted here; a duplicate is reported
-        // visibly in onDrop instead of failing silently.
-        return DockPocketStore.resolveDropComponent(context, dragObject.dragInfo) != null
+        // visibly in onDrop instead of failing silently. Every attempt is
+        // logged (2.2-3) so a missed drop can be told apart from a
+        // rejected one in logcat.
+        val component = DockPocketStore.resolveDropComponent(context, dragObject.dragInfo)
+        return if (component != null) {
+            Log.i(TAG, "Drop: accepting $component")
+            true
+        } else {
+            Log.w(TAG, "Drop: rejecting — no component resolves from ${dragObject.dragInfo}")
+            false
+        }
     }
 
     override fun onDragEnter(dragObject: DropTarget.DragObject) {
+        Log.i(TAG, "Drop: drag entered pocket (${dragObject.dragInfo})")
         highlighted = true
         refreshBackground()
     }
@@ -241,6 +276,7 @@ class DockPocketView @JvmOverloads constructor(
         refreshBackground()
         val component = DockPocketStore.resolveDropComponent(context, dragObject.dragInfo)
         if (component == null) {
+            Log.w(TAG, "Drop: cannot add — no component resolves from ${dragObject.dragInfo}")
             Toast.makeText(
                 context,
                 R.string.rosie_dock_pocket_cannot_add,
@@ -249,6 +285,7 @@ class DockPocketView @JvmOverloads constructor(
             return
         }
         if (!DockPocketStore.addComponent(context, component)) {
+            Log.i(TAG, "Drop: $component already in the pocket")
             Toast.makeText(
                 context,
                 R.string.rosie_dock_pocket_already_added,
@@ -256,6 +293,7 @@ class DockPocketView @JvmOverloads constructor(
             ).show()
             return
         }
+        Log.i(TAG, "Drop: added $component to the pocket")
         refresh()
     }
 

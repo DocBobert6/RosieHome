@@ -45,11 +45,6 @@
             android:theme="@style/HomeScreenElementTheme"
             launcher:pageIndicator="@+id/page_indicator" />
 
-        <!-- DO NOT CHANGE THE ID -->
-        <include
-            android:id="@+id/hotseat"
-            layout="@layout/hotseat" />
-
         <!-- Keep these behind the workspace so that they are not visible when
          we go into AllApps -->
         <com.android.launcher3.pageindicators.PageIndicatorDots
@@ -58,6 +53,30 @@
             android:layout_height="@dimen/workspace_page_indicator_height"
             android:layout_gravity="bottom|center_horizontal"
             android:theme="@style/HomeScreenElementTheme" />
+
+        <!-- Rosie Home Stage 2.2 (D6): Rosie's own dock. Lawnchair's
+             Hotseat is gone from this layout — it survives only as a
+             zero-size detached shim created in Launcher.setupViews, so
+             Launcher.getHotseat() and the overview / bubble-bar / taskbar
+             callers keep a real Hotseat object. The dock measures itself
+             (icon + 2× padding, ~1.2× the icon, as in the lab mock) and
+             the pocket is its sibling above it. The dock lifts the page
+             indicator above itself in code (2.2-7). -->
+        <app.lawnchair.rosie.RosieDockView
+            android:id="@+id/rosie_dock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp" />
+
+        <app.lawnchair.rosie.RosiePocketView
+            android:id="@+id/rosie_pocket"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="16dp"
+            android:visibility="gone" />
 
         <app.lawnchair.views.EditModePageStrip
             android:id="@+id/edit_mode_page_strip"

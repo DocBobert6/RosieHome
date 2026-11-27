@@ -5,4 +5,8 @@
     <string name="rosie_dock_pocket_remove">Remove from Dock Pocket</string>
     <string name="rosie_dock_pocket_already_added">Already in the Dock Pocket</string>
     <string name="rosie_dock_pocket_cannot_add">Couldn\'t add that app to the Dock Pocket</string>
+    <!-- Rosie Home Stage 2.2: slot labels on the rebuilt dock (lab mock). -->
+    <string name="rosie_dock_all_apps_label">All Apps</string>
+    <string name="rosie_dock_phone_label">Phone</string>
+    <string name="rosie_dock_pocket_short_label">Pocket</string>
 </resources>

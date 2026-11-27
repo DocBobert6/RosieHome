@@ -2,19 +2,27 @@ package app.lawnchair.rosie
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import androidx.core.content.ContextCompat
 import com.android.launcher3.R
 
 /**
- * Rosie Home Stage 2 — the Rosie dock material, revised in Stage 2.1.
+ * Rosie Home Stage 2 — the Rosie dock material, revised in Stage 2.1 and
+ * rebuilt in Stage 2.2.
  *
  * A single middle-ground material (Rosie light / Dark Rosie dark): frosted
  * legible centre, gentle rim-only refraction, one soft mostly-static
  * specular. The dock is a fixed curved bar — a full capsule, radius half
  * the bar height — and the Dock Pocket uses the exact same material and
  * height so it reads as a second dock floating above the first.
+ *
+ * Stage 2.2 (D6): the dock is no longer Lawnchair's Hotseat. [RosieDockView]
+ * is Rosie's own ViewGroup in the DragLayer and the Hotseat survives only
+ * as a zero-size detached shim for Launcher.getHotseat() callers. The bar
+ * measures itself — icon + 2× [BAR_VERTICAL_PADDING_DP] — and never reads
+ * DeviceProfile.hotseatBarSizePx, which is what made Stage 2/2.1 a slab.
  *
  * Real backdrop blur (Haze in Compose, RenderEffect/AGSL on Views) is the
  * Rosie-material stage's work; until it lands, the fill is deliberately
@@ -32,7 +40,17 @@ object RosieDock {
     /** Horizontal inset of the dock bar from the screen edges. */
     const val INSET_HORIZONTAL_DP = 16
 
-    /** Vertical inset of the dock bar around the icon band. */
+    /**
+     * Vertical padding inside the dock bar, each side. Stage 2.2: the bar
+     * height is the app icon + 2× this padding — about 1.2× the icon on
+     * Robert's phone (56 dp icon + 12 dp = ~1.21×) — matching the lab mock's
+     * tight bar. This constant is the single source of truth: [RosieDockView]
+     * measures from it, and DeviceProfile reserves exactly this height for
+     * the workspace's bottom padding via hotseatBarSizePx.
+     */
+    const val BAR_VERTICAL_PADDING_DP = 6f
+
+    /** Vertical inset of the dock bar around the icon band (Stage 2/2.1). */
     const val INSET_VERTICAL_DP = 4
 
     /** Gap between the Dock Pocket's bottom edge and the dock bar's top. */
@@ -46,6 +64,35 @@ object RosieDock {
 
     /** Open/close animation length, ms. Restrained spring motion. */
     const val POCKET_ANIM_DURATION_MS = 250L
+
+    /** Glyph size for the All Apps / Pocket slots, dp. */
+    const val SLOT_GLYPH_DP = 32f
+
+    /** Label size under the All Apps / Pocket slots, sp. */
+    const val SLOT_LABEL_SP = 11f
+
+    /** Handset glyph size inside the Phone pill, dp. */
+    const val PHONE_GLYPH_DP = 28f
+
+    /** Label size inside the Phone pill, sp. */
+    const val PHONE_LABEL_SP = 14f
+
+    /** Inset of the Phone pill from the dock bar's top/bottom edge, dp. */
+    const val PHONE_PILL_INSET_DP = 4f
+
+    /** Gap between the handset glyph and the "Phone" label, dp. */
+    const val PHONE_PILL_GAP_DP = 8f
+
+    /** Horizontal padding inside the Phone pill, each side, dp. */
+    const val PHONE_PILL_SIDE_PADDING_DP = 18f
+
+    /**
+     * The Rosie dock bar height for an app icon of [iconSizePx]: icon +
+     * 2× [BAR_VERTICAL_PADDING_DP]. Used by [RosieDockView], [RosiePocketView]
+     * and DeviceProfile alike, so the bar, the pocket and the workspace's
+     * bottom reservation always agree.
+     */
+    fun barHeightPx(context: Context, iconSizePx: Int): Int = iconSizePx + 2 * dpToPx(context, BAR_VERTICAL_PADDING_DP).toInt()
 
     fun isNightMode(context: Context): Boolean = context.resources.configuration.uiMode and
         Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
@@ -114,4 +161,25 @@ object RosieDock {
     fun pocketGapPx(context: Context): Int = dpToPx(context, POCKET_GAP_DP.toFloat()).toInt()
 
     fun cornerRadiusPx(context: Context): Float = dpToPx(context, CORNER_RADIUS_DP)
+
+    /**
+     * The Phone pill inside the dock bar (Stage 2.2, D7): the plan's
+     * phone-slot treatment — translucent white fill, thin white border,
+     * full capsule. The same treatment in light and dark mode; the bar
+     * underneath is near-opaque in both, so the pill reads as a lighter
+     * capsule inside it. The caller sets the corner radius once the pill
+     * is measured (pill height / 2).
+     */
+    fun phonePillDrawable(context: Context): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            // Plan artifact: background rgba(255,255,255,.16), border
+            // 1px rgba(255,255,255,.35).
+            setColor(Color.argb(0x29, 0xFF, 0xFF, 0xFF))
+            setStroke(
+                dpToPx(context, 1f).toInt().coerceAtLeast(1),
+                Color.argb(0x59, 0xFF, 0xFF, 0xFF),
+            )
+        }
+    }
 }

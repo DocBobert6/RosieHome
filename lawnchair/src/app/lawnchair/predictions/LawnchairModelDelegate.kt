@@ -7,6 +7,7 @@ import androidx.annotation.WorkerThread
 import app.lawnchair.predictions.NoPredictor
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
+import app.lawnchair.rosie.RosieFirstRunFix
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.Utilities
 import com.android.launcher3.dagger.ApplicationContext
@@ -48,6 +49,7 @@ class LawnchairModelDelegate @Inject constructor(
     override fun workspaceLoadComplete() {
         super.workspaceLoadComplete()
         lockPredictionsOffOnce()
+        RosieFirstRunFix.applyIfNeeded(mContext)
         registerPredictionModeChanged()
     }
 

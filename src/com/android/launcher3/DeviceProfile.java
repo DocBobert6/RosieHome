@@ -911,30 +911,32 @@ public class DeviceProfile {
         hotseatBarBottomSpacePx *= PreferenceCacheExtensionsKt
             .firstCached(preferenceManager2.getHotseatBottomFactor());
 
-        // Extra height needed for additional dock rows
-        int extraRowsHeight = (numHotseatRows - 1) * hotseatCellHeightPx;
-
         if (isVerticalBarLayout()) {
             hotseatBarSizePx = hotseatIconSizePx + getHotseatProfile().getBarEdgePaddingPx()
                     + getHotseatProfile().getBarWorkspaceSpacePx()
                     + space;
         } else if (isQsbInline) {
-            // Rosie Home Stage 2.1 (D2): the search bar is removed from the
-            // dock entirely, so the QSB contributes no height anywhere.
+            // Rosie Home Stage 2.2 (D6): the dock is RosieDockView now, and
+            // its height is the app icon + 2× RosieDock.BAR_VERTICAL_PADDING_DP
+            // (~1.2× the icon, as in the lab mock). The workspace's bottom
+            // padding reserves exactly this height (see
+            // updateWorkspacePadding), so no workspace icon sits under the
+            // dock. The old formula (icon + bottom space + the QSB-separation
+            // `space` term + extra rows) made the bar 2.1× the icon on
+            // device (Stage 2.1 R1) and must not come back.
             hotseatBarSizePx = hotseatIconSizePx
-                    + hotseatBarBottomSpacePx
-                    + extraRowsHeight;
+                    + 2 * pxFromDp(
+                            app.lawnchair.rosie.RosieDock.BAR_VERTICAL_PADDING_DP, mMetrics);
         } else if (isQsbOnTop()) { // LC-Note: isQsbOnTop, this usually is a foldable device, not a tablet
-            // Rosie Home Stage 2.1 (D2): no QSB in the dock (see above).
+            // Rosie Home Stage 2.2 (D6): see above.
             hotseatBarSizePx = hotseatIconSizePx
-                    + hotseatBarBottomSpacePx
-                    + extraRowsHeight;
+                    + 2 * pxFromDp(
+                            app.lawnchair.rosie.RosieDock.BAR_VERTICAL_PADDING_DP, mMetrics);
         } else {
-            // Rosie Home Stage 2.1 (D2): no QSB in the dock (see above).
+            // Rosie Home Stage 2.2 (D6): see above.
             hotseatBarSizePx = hotseatIconSizePx
-                    + hotseatBarBottomSpacePx
-                    + space
-                    + extraRowsHeight;
+                    + 2 * pxFromDp(
+                            app.lawnchair.rosie.RosieDock.BAR_VERTICAL_PADDING_DP, mMetrics);
         }
         var isHotseatEnabled = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.isHotseatEnabled());
         if (!isHotseatEnabled) {

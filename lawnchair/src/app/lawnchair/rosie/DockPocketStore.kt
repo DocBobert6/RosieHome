@@ -2,11 +2,8 @@ package app.lawnchair.rosie
 
 import android.content.ComponentName
 import android.content.Context
-import android.content.Intent
 import android.content.pm.LauncherApps
 import android.os.Process
-import android.provider.AlarmClock
-import android.provider.MediaStore
 import android.util.Log
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
@@ -16,7 +13,8 @@ import com.android.launcher3.model.data.AppInfo
 import com.patrykmichalik.opto.core.setBlocking
 
 /**
- * Rosie Home Stage 2 — Dock Pocket storage, revised in Stage 2.1.
+ * Rosie Home Stage 2 — Dock Pocket storage, revised in Stage 2.1 and
+ * Stage 2.2.
  *
  * The pocket holds an ordered list of app components, kept in a Lawnchair
  * DataStore string so it survives restarts. Stage 2 stored it as a string
@@ -24,6 +22,13 @@ import com.patrykmichalik.opto.core.setBlocking
  * Stage 2.1 stores one ordered delimited string instead, migrating the old
  * set once on first read. The Rosie icons themselves are never changed; the
  * pocket is a user-chosen list of apps, like a folder.
+ *
+ * Stage 2.2 (D10): the pocket is EMPTY by default — there is no seed.
+ * The seed (Messages / Mail / Camera / Clock) never landed on device in
+ * Stage 2 or 2.1, and the pocket now holds only apps the user drags in.
+ * Resolution goes through LauncherApps.getActivityList (the API the
+ * launcher itself uses for every app icon), never
+ * PackageManager.queryIntentActivities.
  */
 object DockPocketStore {
 
@@ -69,11 +74,13 @@ object DockPocketStore {
         val current = getComponents(context)
         if (current.contains(component)) return false
         setComponents(context, current + component)
+        Log.i(TAG, "Pocket: added $component (${current.size + 1} total)")
         return true
     }
 
     fun removeComponent(context: Context, component: ComponentName) {
         setComponents(context, getComponents(context) - component)
+        Log.i(TAG, "Pocket: removed $component")
     }
 
     fun moveComponent(context: Context, from: Int, to: Int) {
@@ -85,55 +92,11 @@ object DockPocketStore {
     }
 
     /**
-     * Seeds the pocket once, on first use, with the system apps people reach
-     * for most — Messages, Mail, Camera, Clock — but only the ones that are
-     * actually installed. Never overwrites the user's own list. The seeded
-     * flag is only set once at least one app resolves, so a transient
-     * failure retries on the next open instead of leaving the pocket empty
-     * forever.
-     */
-    fun seedIfNeeded(context: Context) {
-        val prefs = prefs(context)
-        if (prefs.dockPocketSeeded.firstCached()) return
-        val seeded = listOfNotNull(
-            resolveIntentActivity(
-                context,
-                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING),
-                "Messages",
-            ),
-            resolveIntentActivity(
-                context,
-                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_EMAIL),
-                "Mail",
-            ),
-            resolveIntentActivity(context, Intent(MediaStore.ACTION_IMAGE_CAPTURE), "Camera"),
-            resolveIntentActivity(context, Intent(AlarmClock.ACTION_SHOW_ALARMS), "Clock"),
-        )
-        if (seeded.isEmpty()) {
-            Log.w(TAG, "Seed resolved no apps; will retry on the next open")
-            return
-        }
-        Log.i(TAG, "Seeding pocket with ${seeded.size} apps: $seeded")
-        setComponents(context, seeded)
-        prefs.dockPocketSeeded.setBlocking(true)
-    }
-
-    private fun resolveIntentActivity(context: Context, intent: Intent, label: String): ComponentName? = try {
-        context.packageManager.queryIntentActivities(intent, 0)
-            .firstOrNull()?.activityInfo
-            ?.let { ComponentName(it.packageName, it.name) }
-            .also { if (it == null) Log.w(TAG, "Seed: no activity found for $label") }
-    } catch (e: Exception) {
-        Log.w(TAG, "Seed: failed to resolve $label", e)
-        null
-    }
-
-    /**
      * Resolves a stored component to a launchable [AppInfo], or null.
      *
      * The exact component is tried first; if the stored component is an
-     * alias that LauncherApps does not list (e.g. a seed resolved through a
-     * different intent than the launcher activity), the package's sole
+     * alias that LauncherApps does not list (e.g. a drop resolved through
+     * a different intent than the launcher activity), the package's sole
      * launcher activity is used instead. A null here means "could not
      * resolve right now", NOT "uninstalled" — callers must not delete the
      * entry on this alone (see [isProvenUninstalled]).

@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Rect
 import android.util.AttributeSet
+import android.util.Log
 import android.widget.Toast
 import androidx.appcompat.widget.AppCompatImageView
 import com.android.launcher3.DropTarget
@@ -48,6 +49,16 @@ class DockPocketButton @JvmOverloads constructor(
         scaleType = ScaleType.FIT_CENTER
     }
 
+    /**
+     * Whether the frosted disc shows behind the glyph (Stage 2.1). The
+     * Stage 2.2 dock follows the lab mock — the slot is glyph + label
+     * straight on the bar, no disc — so [RosieDockView] turns it off.
+     * The button keeps its drop-target behaviour either way.
+     */
+    fun setDiscVisible(visible: Boolean) {
+        background = if (visible) RosieDock.chromeDiscDrawable(context) else null
+    }
+
     fun setPocketController(controller: PocketController) {
         this.controller = controller
     }
@@ -78,6 +89,7 @@ class DockPocketButton @JvmOverloads constructor(
     override fun onDrop(dragObject: DropTarget.DragObject, options: DragOptions) {
         val component = DockPocketStore.resolveDropComponent(context, dragObject.dragInfo)
         if (component == null) {
+            Log.w(TAG, "Drop on pocket button: cannot add — no component resolves")
             Toast.makeText(
                 context,
                 R.string.rosie_dock_pocket_cannot_add,
@@ -86,6 +98,7 @@ class DockPocketButton @JvmOverloads constructor(
             return
         }
         if (DockPocketStore.getComponents(context).contains(component)) {
+            Log.i(TAG, "Drop on pocket button: $component already in the pocket")
             Toast.makeText(
                 context,
                 R.string.rosie_dock_pocket_already_added,
@@ -93,6 +106,7 @@ class DockPocketButton @JvmOverloads constructor(
             ).show()
             return
         }
+        Log.i(TAG, "Drop on pocket button: adding $component")
         controller?.addToPocket(component)
     }
 
@@ -109,5 +123,9 @@ class DockPocketButton @JvmOverloads constructor(
         } else {
             getHitRect(outRect)
         }
+    }
+
+    companion object {
+        private const val TAG = "RosieDockPocket"
     }
 }

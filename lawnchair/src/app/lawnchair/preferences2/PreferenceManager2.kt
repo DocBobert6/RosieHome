@@ -339,8 +339,8 @@ class PreferenceManager2 @Inject constructor(
 
     /**
      * Rosie Home Stage 2 (Dock Pocket): the ordered list of apps in the
-     * Dock Pocket, as flattened component names. Empty until the user adds
-     * apps (or the pocket seeds its defaults on first open).
+     * Dock Pocket, as flattened component names. Empty by default
+     * (Stage 2.2, D10 — no seed) until the user drags apps in.
      *
      * Stage 2.1: stored as one ordered delimited string, NOT a set — the
      * old string-set store (key "dock_pocket_apps") has no order, so
@@ -359,9 +359,14 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = setOf(),
     )
 
-    /** Whether the Dock Pocket defaults have been seeded once. */
-    val dockPocketSeeded = preference(
-        key = booleanPreferencesKey(name = "dock_pocket_seeded"),
+    /**
+     * Rosie Home Stage 2.2 (D8): whether the one-time hotseat-DB reset
+     * has run. On the first run of the rebuilt dock, any favorites in
+     * the hotseat container are deleted so a restored old DB cannot put
+     * icons under the fixed chrome buttons. See [RosieFirstRunFix].
+     */
+    val rosieDockDbResetDone = preference(
+        key = booleanPreferencesKey(name = "rosie_dock_db_reset_done"),
         defaultValue = false,
     )
 

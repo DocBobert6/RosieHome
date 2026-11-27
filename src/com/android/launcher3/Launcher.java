@@ -1337,7 +1337,15 @@ public class Launcher extends StatefulActivity<LauncherState>
         }
         mWorkspace.initParentViews(mDragLayer);
         mOverviewPanel = findViewById(R.id.overview_panel);
-        mHotseat = findViewById(R.id.hotseat);
+        // Rosie Home Stage 2.2 (D6): Lawnchair's Hotseat is gone from the
+        // layout — RosieDockView replaces it. A zero-size detached Hotseat
+        // shim is kept so getHotseat()/getQsb() and the overview,
+        // bubble-bar and taskbar callers keep a real Hotseat object. It is
+        // never added to the hierarchy, so it never draws, lays out, or
+        // registers drop targets; its pages stay empty because the
+        // first-run fix (RosieFirstRunFix) clears hotseat favorites, and
+        // a drop can never route to it (its bounds are empty).
+        mHotseat = new Hotseat(this);
         mHotseat.setWorkspace(mWorkspace);
 
         // Setup the drag layer
