@@ -53,6 +53,7 @@ object RosieDock {
      * corner radius. [highlighted] swaps the rim for the blue accent (used
      * while a drag hovers the Dock Pocket).
      */
+    @JvmOverloads
     fun backgroundDrawable(context: Context, highlighted: Boolean = false): Drawable {
         val night = isNightMode(context)
         val fillRes = if (night) R.color.rosie_dock_fill_dark else R.color.rosie_dock_fill_light
