@@ -147,7 +147,9 @@
     <bool name="config_default_show_icon_labels_on_home_screen">true</bool>
     <bool name="config_default_show_icon_labels_in_drawer">true</bool>
     <bool name="config_default_enable_fuzzy_search">false</bool>
-    <bool name="config_default_enable_smartspace">true</bool>
+    <!-- Rosie Home Stage 1 (Sense-lock): Smartspace/At a Glance is out; the flip clock
+         hero replaces it in a later stage. Default off so it is never shown. -->
+    <bool name="config_default_enable_smartspace">false</bool>
     <bool name="config_default_enable_feed">false</bool>
     <bool name="config_default_enable_icon_selection">false</bool>
     <bool name="config_default_show_component_names">false</bool>

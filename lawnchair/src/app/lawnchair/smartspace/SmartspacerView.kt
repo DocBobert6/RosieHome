@@ -11,8 +11,6 @@ import app.lawnchair.LawnchairLauncher
 import app.lawnchair.launcher
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.subscribeBlocking
-import app.lawnchair.ui.preferences.PreferenceActivity
-import app.lawnchair.ui.preferences.navigation.Smartspace
 import com.android.launcher3.R
 import com.android.launcher3.logging.StatsLogManager
 import com.android.launcher3.views.OptionsPopupView
@@ -58,7 +56,15 @@ class SmartspacerView(context: Context, attrs: AttributeSet?) : BcSmartspaceView
                     getCustomizeOption(launchIntent, settingsIntent),
                     getFeedbackOption(launchIntent, feedbackIntent),
                     getDismissOption(target, dismissAction),
-                ).ifEmpty { listOf(getCustomizeOptionFallback()) }
+                )
+                // Rosie Home Stage 1 (Sense-lock): no fallback to the Lawnchair
+                // Smartspace settings — that destination was removed. With no
+                // options, show no popup at all.
+                if (options.isEmpty()) {
+                    return object : Popup {
+                        override fun dismiss() {}
+                    }
+                }
                 val popup = OptionsPopupView
                     .show<LawnchairLauncher>(launcher, RectF(pos), options, true)
                 return object : Popup {
@@ -144,15 +150,5 @@ class SmartspacerView(context: Context, attrs: AttributeSet?) : BcSmartspaceView
             launchIntent(settingsIntent)
             true
         }
-    }
-
-    private fun getCustomizeOptionFallback() = OptionsPopupView.OptionItem(
-        context,
-        R.string.action_customize,
-        R.drawable.ic_setting,
-        StatsLogManager.LauncherEvent.IGNORE,
-    ) {
-        context.startActivity(PreferenceActivity.createIntent(context, Smartspace))
-        true
     }
 }

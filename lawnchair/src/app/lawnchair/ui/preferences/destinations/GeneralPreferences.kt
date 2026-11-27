@@ -23,13 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.theme.color.ColorOption
-import app.lawnchair.theme.color.ColorStyle
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.LocalPreferenceInteractor
 import app.lawnchair.ui.preferences.components.FontPreference
@@ -38,8 +36,6 @@ import app.lawnchair.ui.preferences.components.NotificationDotsPreference
 import app.lawnchair.ui.preferences.components.ThemePreference
 import app.lawnchair.ui.preferences.components.colorpreference.ColorContrastWarning
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
-import app.lawnchair.ui.preferences.components.controls.ListPreference
-import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.controls.WarningPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
@@ -51,11 +47,9 @@ import app.lawnchair.ui.preferences.data.liveinfo.liveInformationManager
 import app.lawnchair.ui.preferences.destinations.icons.ThemedIconsState
 import app.lawnchair.ui.preferences.navigation.GeneralAdvancedIcons
 import app.lawnchair.ui.preferences.navigation.GeneralIconPack
-import app.lawnchair.ui.preferences.navigation.GeneralIconShape
 import app.lawnchair.ui.preferences.navigation.GeneralThemedIcons
 import com.android.launcher3.BuildConfig
 import com.android.launcher3.R
-import com.android.launcher3.Utilities
 
 @Composable
 fun GeneralPreferences(modifier: Modifier = Modifier) {
@@ -66,7 +60,6 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
     val iconPacks by LocalPreferenceInteractor.current.iconPacks.collectAsStateWithLifecycle()
     val themedIconsAdapter = prefs.themedIcons.getAdapter()
     val drawerThemedIconsAdapter = prefs.drawerThemedIcons.getAdapter()
-    val iconShapeAdapter = prefs2.iconShape.getAdapter()
 
     val currentIconPackName = iconPacks
         .find { it.packageName == preferenceManager().iconPackPackage.get() }
@@ -76,10 +69,6 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
         drawerThemedIcons = drawerThemedIconsAdapter.state.value,
     )
     val themedIconsSubtitle = stringResource(id = themedIconsState.labelResourceId)
-    val iconShapeSubtitle = iconShapeEntries(context)
-        .firstOrNull { it.value == iconShapeAdapter.state.value }
-        ?.label?.invoke()
-        ?: stringResource(id = R.string.custom)
 
     PreferenceLayout(
         backArrowVisible = !LocalIsExpandedScreen.current,
@@ -147,29 +136,17 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 subtitle = themedIconsSubtitle,
             )
             NavigationActionPreference(
-                label = stringResource(id = R.string.icon_shape_label),
-                destination = GeneralIconShape(ShapeRoute.APP_SHAPE),
-                subtitle = iconShapeSubtitle,
-                endWidget = {
-                    IconShapePreview(iconShape = iconShapeAdapter.state.value)
-                },
-            )
-            NavigationActionPreference(
                 label = stringResource(id = R.string.advanced_icon_settings_title),
                 destination = GeneralAdvancedIcons,
             )
         }
 
-        val accentColorAdapter = prefs2.accentColor.getAdapter()
-        val showColorStyle = !(Utilities.ATLEAST_S && accentColorAdapter.state.value == ColorOption.SystemAccent) ||
-            !Utilities.ATLEAST_S
-
         PreferenceGroup(heading = stringResource(id = R.string.colors)) {
+            // Rosie Home Stage 1 (Sense-lock): material is Rosie / Dark Rosie only.
+            // Light/dark selection stays (ThemePreference); the accent-colour picker
+            // and the Monet colour-style selector were removed, so the material can
+            // no longer follow the wallpaper or a user-chosen accent.
             ThemePreference()
-            ColorPreference(preference = prefs2.accentColor)
-            ExpandAndShrink(visible = showColorStyle) {
-                ColorStylePreference(prefs2.colorStyle.getAdapter())
-            }
         }
 
         val notificationEnabled by remember { notificationDotsEnabled(context) }.collectAsStateWithLifecycle(initialValue = false)
@@ -202,28 +179,6 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
             }
         }
     }
-}
-
-@Composable
-private fun ColorStylePreference(
-    adapter: PreferenceAdapter<ColorStyle>,
-    modifier: Modifier = Modifier,
-) {
-    val entries = remember {
-        ColorStyle.values().map { mode ->
-            ListPreferenceEntry(
-                value = mode,
-                label = { stringResource(id = mode.nameResourceId) },
-            )
-        }
-    }
-
-    ListPreference(
-        adapter = adapter,
-        entries = entries,
-        label = stringResource(id = R.string.color_style_label),
-        modifier = modifier,
-    )
 }
 
 @Composable

@@ -2,7 +2,6 @@ package app.lawnchair.ui.preferences.navigation
 
 import app.lawnchair.ui.preferences.components.search.SearchProviderId
 import app.lawnchair.ui.preferences.destinations.SearchRoute
-import app.lawnchair.ui.preferences.destinations.ShapeRoute
 import kotlinx.serialization.Serializable
 
 private const val URI = "lawnchair://settings"
@@ -83,16 +82,6 @@ data object BackupAndRestore : PreferenceRootRoute, PreferenceDeepLink {
 }
 
 @Serializable
-data object Gestures : PreferenceRootRoute, PreferenceDeepLink {
-    override val deepLink = "$URI/gestures"
-}
-
-@Serializable
-data object Smartspace : PreferenceRootRoute, PreferenceDeepLink {
-    override val deepLink = "$URI/smartspace"
-}
-
-@Serializable
 data object About : PreferenceRootRoute, PreferenceDeepLink {
     override val deepLink = "$URI/about"
 }
@@ -135,21 +124,7 @@ data object GeneralAdvancedIcons : PreferenceRoute, PreferenceDeepLink {
     override val deepLink = "$URI/general-advanced-icons"
 }
 
-@Serializable
-data class GeneralIconShape(val selectedId: ShapeRoute = ShapeRoute.APP_SHAPE) : PreferenceRoute
-
-@Serializable
-data class GeneralCustomIconShapeCreator(val selectedId: ShapeRoute = ShapeRoute.APP_SHAPE) :
-    PreferenceRoute,
-    PreferenceDeepLink {
-    override val deepLink = "$URI/general-icon-shape-creator"
-}
-
 // Home Screen section routes
-@Serializable
-data object HomeScreenGrid : PreferenceRoute, PreferenceDeepLink {
-    override val deepLink = "$URI/home-screen-grid"
-}
 
 @Serializable
 data object HomeScreenPopupEditor : PreferenceRoute, PreferenceDeepLink {
@@ -183,10 +158,6 @@ data class SearchProviderPreference(val id: SearchProviderId) :
     PreferenceDeepLink {
     override val deepLink = "$URI/search-provider"
 }
-
-// Smartspace section routes
-@Serializable
-data object SmartspaceWidget : PreferenceRoute
 
 // Gestures section routes
 @Serializable

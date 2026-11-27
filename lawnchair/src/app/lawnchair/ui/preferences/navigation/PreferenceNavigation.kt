@@ -28,7 +28,6 @@ import app.lawnchair.ui.preferences.components.search.SearchProviderPreferenceSc
 import app.lawnchair.ui.preferences.destinations.AppDrawerFoldersPreference
 import app.lawnchair.ui.preferences.destinations.AppDrawerPreferences
 import app.lawnchair.ui.preferences.destinations.BackupAndRestorePreference
-import app.lawnchair.ui.preferences.destinations.CustomIconShapePreference
 import app.lawnchair.ui.preferences.destinations.DebugMenuPreferences
 import app.lawnchair.ui.preferences.destinations.DismissedPredictionAppsPreferences
 import app.lawnchair.ui.preferences.destinations.DockPreferences
@@ -38,9 +37,7 @@ import app.lawnchair.ui.preferences.destinations.FeatureFlagsPreference
 import app.lawnchair.ui.preferences.destinations.FolderPreferences
 import app.lawnchair.ui.preferences.destinations.FontSelection
 import app.lawnchair.ui.preferences.destinations.GeneralPreferences
-import app.lawnchair.ui.preferences.destinations.GesturePreferences
 import app.lawnchair.ui.preferences.destinations.HiddenAppsPreferences
-import app.lawnchair.ui.preferences.destinations.HomeScreenGridPreferences
 import app.lawnchair.ui.preferences.destinations.HomeScreenPreferences
 import app.lawnchair.ui.preferences.destinations.IconPickerPreference
 import app.lawnchair.ui.preferences.destinations.LauncherPopupPreference
@@ -52,8 +49,6 @@ import app.lawnchair.ui.preferences.destinations.SearchPreferences
 import app.lawnchair.ui.preferences.destinations.SearchProviderPreferences
 import app.lawnchair.ui.preferences.destinations.SelectAppsForDrawerFolder
 import app.lawnchair.ui.preferences.destinations.SelectIconPreference
-import app.lawnchair.ui.preferences.destinations.ShapePreference
-import app.lawnchair.ui.preferences.destinations.SmartspacePreferences
 import app.lawnchair.ui.preferences.destinations.icons.AdvancedIconPreferences
 import app.lawnchair.ui.preferences.destinations.icons.IconPackPreferences
 import app.lawnchair.ui.preferences.destinations.icons.ThemedIconsPreferences
@@ -129,23 +124,10 @@ fun PreferenceNavigation(
         composable<GeneralAdvancedIcons>(
             deepLinks = getDeepLink(GeneralAdvancedIcons),
         ) { AdvancedIconPreferences() }
-        composable<GeneralIconShape> { backStackEntry ->
-            val route: GeneralIconShape = backStackEntry.toRoute()
-            ShapePreference(currentTab = route.selectedId)
-        }
-        composable<GeneralCustomIconShapeCreator>(
-            deepLinks = getDeepLink(GeneralCustomIconShapeCreator()),
-        ) { backStackEntry ->
-            val route: GeneralCustomIconShapeCreator = backStackEntry.toRoute()
-            CustomIconShapePreference(currentTab = route.selectedId)
-        }
 
         composable<HomeScreen>(
             deepLinks = getDeepLink(HomeScreen),
         ) { HomeScreenPreferences() }
-        composable<HomeScreenGrid>(
-            deepLinks = getDeepLink(HomeScreenGrid),
-        ) { HomeScreenGridPreferences() }
         composable<HomeScreenPopupEditor>(
             deepLinks = getDeepLink(HomeScreenPopupEditor),
         ) { LauncherPopupPreference() }
@@ -156,11 +138,6 @@ fun PreferenceNavigation(
         composable<DockSearchProvider>(
             deepLinks = getDeepLink(DockSearchProvider),
         ) { SearchProviderPreferences() }
-
-        composable<Smartspace>(
-            deepLinks = getDeepLink(Smartspace),
-        ) { SmartspacePreferences(fromWidget = false) }
-        composable<SmartspaceWidget> { SmartspacePreferences(fromWidget = true) }
 
         composable<AppDrawer>(
             deepLinks = getDeepLink(AppDrawer),
@@ -194,9 +171,6 @@ fun PreferenceNavigation(
             deepLinks = getDeepLink(Folders),
         ) { FolderPreferences() }
 
-        composable<Gestures>(
-            deepLinks = getDeepLink(Gestures),
-        ) { GesturePreferences() }
         composable<GesturesPickApp> { PickAppForGesture() }
 
         composable<Quickstep>(
