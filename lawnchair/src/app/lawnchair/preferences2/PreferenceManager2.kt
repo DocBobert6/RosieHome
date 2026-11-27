@@ -337,6 +337,22 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = setOf(),
     )
 
+    /**
+     * Rosie Home Stage 2 (Dock Pocket): the ordered list of apps in the
+     * Dock Pocket, as flattened component names. Empty until the user adds
+     * apps (or the pocket seeds its defaults on first open).
+     */
+    val dockPocketApps = preference(
+        key = stringSetPreferencesKey(name = "dock_pocket_apps"),
+        defaultValue = setOf(),
+    )
+
+    /** Whether the Dock Pocket defaults have been seeded once. */
+    val dockPocketSeeded = preference(
+        key = booleanPreferencesKey(name = "dock_pocket_seeded"),
+        defaultValue = false,
+    )
+
     val roundedWidgets = preference(
         key = booleanPreferencesKey(name = "rounded_widgets"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_rounded_widgets),

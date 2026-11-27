@@ -26,13 +26,12 @@ import static com.android.launcher3.util.MultiTranslateDelegate.INDEX_BUBBLE_ADJ
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.animation.ValueAnimator;
+import android.content.ComponentName;
 import android.content.Context;
-import android.graphics.Color;
 import android.graphics.Rect;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
 import android.util.AttributeSet;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
@@ -40,6 +39,7 @@ import android.view.View;
 import android.view.ViewDebug;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 
 import androidx.annotation.IntDef;
 import androidx.annotation.Nullable;
@@ -62,9 +62,12 @@ import app.lawnchair.hotseat.DisabledHotseat;
 import app.lawnchair.hotseat.HotseatMode;
 import app.lawnchair.hotseat.HotseatPagedView;
 import app.lawnchair.hotseat.LawnchairHotseat;
-import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import app.lawnchair.preferences2.PreferenceManager2;
+import app.lawnchair.rosie.DockPocketButton;
+import app.lawnchair.rosie.DockPocketStore;
+import app.lawnchair.rosie.DockPocketView;
+import app.lawnchair.rosie.RosieDock;
 
 /**
  * View class that represents the bottom dock of the home screen.
@@ -115,10 +118,17 @@ public class Hotseat extends FrameLayout implements Insettable {
     private final PageIndicatorDots mPageIndicator;
     private final int mPageIndicatorHeight;
 
+    // Rosie Home Stage 2: fixed dock chrome — All Apps left, Dock Pocket
+    // right, and the Dock Pocket panel that expands over the dock.
+    private final ImageView mAllAppsButton;
+    private final DockPocketButton mPocketButton;
+    private final DockPocketView mDockPocket;
+    private int mPocketWidth;
+    private int mCellWidth;
+
     private final ActivityContext mActivity;
 
     PreferenceManager2 preferenceManager2;
-    PreferenceManager preferenceManager;
 
     public Hotseat(Context context) {
         this(context, null);
@@ -133,7 +143,6 @@ public class Hotseat extends FrameLayout implements Insettable {
         mActivity = ActivityContext.lookupContext(context);
 
         preferenceManager2 = PreferenceManager2.getInstance(context);
-        preferenceManager = PreferenceManager.getInstance(context);
         HotseatMode hotseatMode = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHotseatMode());
         var hotseatEnabled = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.isHotseatEnabled());
 
@@ -182,6 +191,47 @@ public class Hotseat extends FrameLayout implements Insettable {
 
         addView(mQsb);
 
+        // Rosie Home Stage 2: fixed dock chrome. All Apps in the first cell,
+        // the Dock Pocket button in the last cell, and the Dock Pocket panel
+        // (added before the pocket button so the button stays on top).
+        mAllAppsButton = new ImageView(context);
+        mAllAppsButton.setImageResource(R.drawable.ic_apps);
+        mAllAppsButton.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        mAllAppsButton.setContentDescription(
+                context.getString(R.string.all_apps_button_label));
+        mAllAppsButton.setOnClickListener(v -> openAllApps());
+        addView(mAllAppsButton);
+
+        mDockPocket = new DockPocketView(context);
+        addView(mDockPocket);
+
+        mPocketButton = new DockPocketButton(context);
+        mPocketButton.setPocketController(new DockPocketButton.PocketController() {
+            @Override
+            public void togglePocket() {
+                toggleDockPocket();
+            }
+
+            @Override
+            public void openPocket() {
+                openDockPocket();
+            }
+
+            @Override
+            public void addToPocket(ComponentName component) {
+                DockPocketStore.INSTANCE.addComponent(getContext(), component);
+                mDockPocket.refresh();
+                openDockPocket();
+            }
+
+            @Override
+            public boolean isPocketOpen() {
+                return mDockPocket.isOpen();
+            }
+        });
+        mPocketButton.setOnClickListener(v -> toggleDockPocket());
+        addView(mPocketButton);
+
         // Create an initial page so alpha/translation channels have a target during construction.
         mPagedView.resetPages(false, null, mActivity.getDeviceProfile());
 
@@ -202,29 +252,69 @@ public class Hotseat extends FrameLayout implements Insettable {
     }
 
     private void setUpBackground() {
-        if(!preferenceManager.getHotseatBG().get()) return;
-
-        var bgColor = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getHotseatBackgroundColor());
-        var transparency = preferenceManager.getHotseatBGAlpha().get();
-        var alphaValue = (transparency * 255) / 100;
-        var baseColor = bgColor.getColorPreferenceEntry().getLightColor().invoke(getContext());
-        var finalColor = Color.argb(alphaValue, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor));
-        int insetHorizontalLeft = preferenceManager.getHotseatBGHorizontalInsetLeft().get();
-        int insetHorizontalRight = preferenceManager.getHotseatBGHorizontalInsetRight().get();
-        int insetVerticalTop = preferenceManager.getHotseatBGVerticalInsetTop().get();
-        int insetVerticalBottom = preferenceManager.getHotseatBGVerticalInsetBottom().get();
-        float cornerRadiusDp = PreferenceCacheExtensionsKt.firstCached(
-                preferenceManager2.getHotseatBackgroundCornerRadius());
-        float cornerRadius = TypedValue.applyDimension(
-                TypedValue.COMPLEX_UNIT_DIP,
-                cornerRadiusDp,
-                getResources().getDisplayMetrics());
-        GradientDrawable background = new GradientDrawable();
-        background.setColor(finalColor);
-        background.setCornerRadius(cornerRadius);
+        // Rosie Home Stage 2: fixed Rosie dock material. The dock background,
+        // size and insets are locked by the Sense-lock (Stage 1 removed the
+        // controls); the user cannot change the dock's look.
+        Drawable background = RosieDock.INSTANCE.backgroundDrawable(getContext());
         InsetDrawable bg = new InsetDrawable(background,
-                insetHorizontalLeft, insetVerticalTop, insetHorizontalRight, insetVerticalBottom);
+                RosieDock.INSTANCE.horizontalInsetPx(getContext()),
+                RosieDock.INSTANCE.verticalInsetPx(getContext()),
+                RosieDock.INSTANCE.horizontalInsetPx(getContext()),
+                RosieDock.INSTANCE.verticalInsetPx(getContext()));
         setBackground(bg);
+    }
+
+    /** Opens the app drawer. */
+    private void openAllApps() {
+        closeDockPocket();
+        if (mActivity instanceof Launcher launcher) {
+            AbstractFloatingView.closeAllOpenViews(launcher);
+            launcher.getStateManager().goToState(LauncherState.ALL_APPS, true);
+        }
+    }
+
+    /** Toggles the Dock Pocket. */
+    public void toggleDockPocket() {
+        if (mDockPocket.isOpen()) {
+            closeDockPocket();
+        } else {
+            openDockPocket();
+        }
+    }
+
+    /** Opens the Dock Pocket. */
+    public void openDockPocket() {
+        mDockPocket.open();
+        mPocketButton.setPocketOpen(true);
+    }
+
+    /** Closes the Dock Pocket. */
+    public void closeDockPocket() {
+        mDockPocket.close();
+        mPocketButton.setPocketOpen(false);
+    }
+
+    /** Whether the Dock Pocket is currently open. */
+    public boolean isDockPocketOpen() {
+        return mDockPocket.isOpen();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (mActivity instanceof Launcher launcher) {
+            launcher.getDragController().addDropTarget(mDockPocket);
+            launcher.getDragController().addDropTarget(mPocketButton);
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (mActivity instanceof Launcher launcher) {
+            launcher.getDragController().removeDropTarget(mDockPocket);
+            launcher.getDragController().removeDropTarget(mPocketButton);
+        }
+        super.onDetachedFromWindow();
     }
 
     /** Provides translation X for hotseat icons for the channel. */
@@ -454,6 +544,26 @@ public class Hotseat extends FrameLayout implements Insettable {
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent ev) {
+        // Rosie Home Stage 2: tapping outside the open Dock Pocket closes it.
+        if (mDockPocket.isOpen()) {
+            float x = ev.getX();
+            float y = ev.getY();
+            boolean inPocket = x >= mDockPocket.getLeft() && x < mDockPocket.getRight()
+                    && y >= mDockPocket.getTop() && y < mDockPocket.getBottom();
+            boolean onPocketButton = x >= mPocketButton.getLeft()
+                    && x < mPocketButton.getRight()
+                    && y >= mPocketButton.getTop() && y < mPocketButton.getBottom();
+            if (!inPocket && !onPocketButton) {
+                if ((ev.getAction() & MotionEvent.ACTION_MASK) == MotionEvent.ACTION_DOWN) {
+                    closeDockPocket();
+                }
+                return true;
+            }
+            // Inside the pocket (or on its button): never let the workspace
+            // steal the gesture, or the pocket strip could not scroll.
+            return false;
+        }
+
         int yThreshold = getMeasuredHeight() - getPaddingBottom();
         if (ev.getY() > yThreshold || isTouchOnQsb(ev)) {
             return false;
@@ -543,6 +653,21 @@ public class Hotseat extends FrameLayout implements Insettable {
 
         mQsb.measure(makeMeasureSpec(Math.max(0, width), MeasureSpec.EXACTLY),
                 makeMeasureSpec(dp.getHotseatProfile().getQsbHeight(), MeasureSpec.EXACTLY));
+
+        // Rosie Home Stage 2: measure the fixed dock chrome even when the
+        // pocket is closed (GONE), so its width is known for the open
+        // animation and the pocket cells are sized before first open.
+        int iconSize = dp.iconSizePx;
+        mAllAppsButton.measure(makeMeasureSpec(iconSize, MeasureSpec.EXACTLY),
+                makeMeasureSpec(iconSize, MeasureSpec.EXACTLY));
+        mPocketButton.measure(makeMeasureSpec(iconSize, MeasureSpec.EXACTLY),
+                makeMeasureSpec(iconSize, MeasureSpec.EXACTLY));
+        int numCols = Math.max(1, dp.numShownHotseatIcons);
+        mCellWidth = Math.max(1, pagerWidth / numCols);
+        mPocketWidth = mCellWidth * RosieDock.POCKET_VISIBLE_COUNT;
+        mDockPocket.measure(makeMeasureSpec(mPocketWidth, MeasureSpec.EXACTLY),
+                makeMeasureSpec(Math.max(0, pageHeight), MeasureSpec.EXACTLY));
+        mDockPocket.setCellWidth(mCellWidth);
     }
 
     @Override
@@ -588,6 +713,32 @@ public class Hotseat extends FrameLayout implements Insettable {
         int bottom = height - dp.getQsbOffsetY();
         int top = bottom - dp.getHotseatProfile().getQsbHeight();
         mQsb.layout(left, top, right, bottom);
+
+        // Rosie Home Stage 2: fixed chrome over the icon band. All Apps in
+        // the first cell, the Pocket button in the last cell, and the Pocket
+        // panel right-aligned over the band at the same height as the icons.
+        int bandTop = paddingTop;
+        int bandHeight = mPagedView.getMeasuredHeight();
+        int numCols = Math.max(1, dp.numShownHotseatIcons);
+        boolean isRtl = Utilities.isRtl(getResources());
+        int firstCell = isRtl ? numCols - 1 : 0;
+        int lastCell = isRtl ? 0 : numCols - 1;
+        layoutDockButton(mAllAppsButton, paddingLeft, bandTop, bandHeight,
+                firstCell, dp.iconSizePx);
+        layoutDockButton(mPocketButton, paddingLeft, bandTop, bandHeight,
+                lastCell, dp.iconSizePx);
+        int pocketRight = isRtl ? paddingLeft + mPocketWidth : width - paddingRight;
+        int pocketLeft = pocketRight - mPocketWidth;
+        mDockPocket.layout(pocketLeft, bandTop, pocketRight, bandTop + bandHeight);
+    }
+
+    /** Centres a dock chrome button in one hotseat cell of the icon band. */
+    private void layoutDockButton(View button, int bandLeft, int bandTop, int bandHeight,
+            int cell, int iconSize) {
+        int cellLeft = bandLeft + cell * mCellWidth;
+        int left = cellLeft + (mCellWidth - iconSize) / 2;
+        int top = bandTop + (bandHeight - iconSize) / 2;
+        button.layout(left, top, left + iconSize, top + iconSize);
     }
 
     /**

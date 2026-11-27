@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Rosie Home — Rosie material tokens for the dock.
+
+  Rosie (light, Pearl Sky): frosted legible centre, gentle rim-only refraction.
+  Dark Rosie (Flint, dead neutral): same material inverted; blacks allowed.
+  Accent is Sense 4+ blue. Icons and clock are never dark in light mode.
+-->
+<resources>
+    <color name="rosie_accent_blue">#33B5E5</color>
+    <color name="rosie_dock_fill_light">#5FFFFFFF</color>
+    <color name="rosie_dock_fill_dark">#73000000</color>
+    <color name="rosie_dock_rim_light">#8CFFFFFF</color>
+    <color name="rosie_dock_rim_dark">#40FFFFFF</color>
+    <color name="rosie_dock_highlight_fill_light">#8CFFFFFF</color>
+    <color name="rosie_dock_highlight_fill_dark">#8C000000</color>
+</resources>
