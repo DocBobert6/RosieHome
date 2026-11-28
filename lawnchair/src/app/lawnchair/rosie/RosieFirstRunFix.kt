@@ -1,11 +1,14 @@
 package app.lawnchair.rosie
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
 import com.android.launcher3.LauncherAppState
 import com.android.launcher3.LauncherSettings
+import com.android.launcher3.util.ApiWrapper
 import com.patrykmichalik.opto.core.setBlocking
 
 /**
@@ -26,6 +29,10 @@ import com.patrykmichalik.opto.core.setBlocking
  * Runs on the model executor (LawnchairModelDelegate.workspaceLoadComplete
  * is @WorkerThread, as ModelDbController.delete requires). The flag is
  * set even when zero rows are deleted, so the reset runs exactly once.
+ *
+ * Stage 2.3 also prompts once for the default-Home role here (see
+ * [promptHomeRoleIfNeeded]): Android clears the HOME role on uninstall,
+ * and the 2.2 test was partly run with Rosie not the default.
  */
 object RosieFirstRunFix {
 
@@ -47,5 +54,31 @@ object RosieFirstRunFix {
         }
         Log.i(TAG, "First-run hotseat DB reset: deleted $deleted hotseat favorites")
         prefs.rosieDockDbResetDone.setBlocking(true)
+        promptHomeRoleIfNeeded(context)
+    }
+
+    /**
+     * Rosie Home Stage 2.3: prompt once (per install) to set Rosie as
+     * the default Home app. Android clears the HOME role on uninstall, so
+     * a fresh install never silently sits non-default — in 2.2 the device
+     * test was partly conducted with Rosie not the default (Home press
+     * landed on the stock launcher, 2.2 analysis I5). Uses the launcher's
+     * own RoleManager flow (ApiWrapper.assignDefaultHomeRole), which
+     * no-ops when Rosie already holds the role and falls back to a toast
+     * if the consent screen cannot be shown. Posted to the main thread:
+     * applyIfNeeded runs on the model executor.
+     */
+    private fun promptHomeRoleIfNeeded(context: Context) {
+        val prefs = PreferenceManager2.getInstance(context)
+        if (prefs.rosieHomeRolePrompted.firstCached()) return
+        prefs.rosieHomeRolePrompted.setBlocking(true)
+        Handler(Looper.getMainLooper()).post {
+            try {
+                ApiWrapper.INSTANCE.get(context).assignDefaultHomeRole(context)
+                Log.i(TAG, "Home role prompt requested")
+            } catch (e: Exception) {
+                Log.w(TAG, "Home role prompt failed", e)
+            }
+        }
     }
 }

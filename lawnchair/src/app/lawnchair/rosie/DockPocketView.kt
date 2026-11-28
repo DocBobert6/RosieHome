@@ -102,6 +102,18 @@ open class DockPocketView @JvmOverloads constructor(
                 gravity = Gravity.CENTER
                 setTextColor(Color.WHITE)
                 textSize = 14f
+                // Stage 2.3-5: explicit WRAP_CONTENT params + single line.
+                // In 2.2 this TextView had no layout params and the
+                // pocket rendered only the first word ("Drag") although
+                // the compiled string was the full text — the view was
+                // measured narrow and the text wrapped/clipped. A single
+                // line with wrap-content params measures the whole string
+                // on one line by construction, so it cannot wrap away.
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ).apply { gravity = Gravity.CENTER_HORIZONTAL }
+                maxLines = 1
             },
         )
     }

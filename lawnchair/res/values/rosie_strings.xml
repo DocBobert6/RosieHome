@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="rosie_dock_pocket_label">Dock Pocket</string>
-    <string name="rosie_dock_pocket_empty">Drag apps here to add them</string>
+    <!-- Rosie Home Stage 2.3: shortened per Robert's decision (was
+         "Drag apps here to add them"). -->
+    <string name="rosie_dock_pocket_empty">Drag apps here</string>
     <string name="rosie_dock_pocket_remove">Remove from Dock Pocket</string>
     <string name="rosie_dock_pocket_already_added">Already in the Dock Pocket</string>
     <string name="rosie_dock_pocket_cannot_add">Couldn\'t add that app to the Dock Pocket</string>

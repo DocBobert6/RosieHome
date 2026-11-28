@@ -16,10 +16,8 @@
 
 <favorites xmlns:launcher="http://schemas.android.com/apk/res-auto/com.android.launcher3">
 
-    <!-- Hotseat (We use the screen as the position of the item in the hotseat) -->
-    <!-- Messaging, Dialer -->
-
-    <resolve
+    <!-- Hotseat items, unchanged from upstream. -->
+<resolve
         launcher:container="-101"
         launcher:screen="0"
         launcher:x="0"
@@ -31,7 +29,7 @@
         <favorite launcher:uri="mmsto:" />
     </resolve>
 
-    <resolve
+<resolve
         launcher:container="-101"
         launcher:screen="2"
         launcher:x="2"
@@ -44,21 +42,43 @@
         <favorite launcher:uri="#Intent;action=android.intent.action.CALL_BUTTON;end" />
     </resolve>
 
-    <!-- Bottom row -->
+    <!-- Rosie Home Stage 2.3: first-run starter set (Robert): Phone, Messages, Camera, Clock on screen 0. -->
+    <resolve
+        launcher:screen="0"
+        launcher:x="0"
+        launcher:y="-2" >
+        <favorite launcher:uri="#Intent;action=android.intent.action.DIAL;end" />
+        <favorite launcher:uri="tel:123" />
+        <favorite launcher:uri="#Intent;action=android.intent.action.CALL_BUTTON;end" />
+    </resolve>
+
+    <resolve
+        launcher:screen="0"
+        launcher:x="1"
+        launcher:y="-2" >
+        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_MESSAGING;end" />
+        <favorite launcher:uri="sms:" />
+        <favorite launcher:uri="smsto:" />
+        <favorite launcher:uri="mms:" />
+        <favorite launcher:uri="mmsto:" />
+    </resolve>
+
     <resolve
         launcher:screen="0"
         launcher:x="0"
         launcher:y="-1" >
-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_EMAIL;end" />
-        <favorite launcher:uri="mailto:" />
+        <favorite launcher:uri="#Intent;action=android.media.action.STILL_IMAGE_CAMERA;end" />
+        <favorite launcher:uri="#Intent;action=android.intent.action.CAMERA_BUTTON;end" />
     </resolve>
 
     <resolve
         launcher:screen="0"
         launcher:x="1"
         launcher:y="-1" >
-        <favorite launcher:uri="#Intent;action=android.intent.action.MAIN;category=android.intent.category.APP_GALLERY;end" />
-        <favorite launcher:uri="#Intent;type=images/*;end" />
+        <favorite
+            launcher:className="com.android.deskclock.DeskClock"
+            launcher:packageName="com.google.android.deskclock" />
+        <favorite launcher:uri="#Intent;action=android.intent.action.SHOW_ALARMS;end" />
     </resolve>
 
 </favorites>

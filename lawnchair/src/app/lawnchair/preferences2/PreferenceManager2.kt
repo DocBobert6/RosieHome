@@ -370,6 +370,18 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = false,
     )
 
+    /**
+     * Rosie Home Stage 2.3: whether the one-time default-Home role
+     * prompt has been shown. On a fresh install Android clears the HOME
+     * role, and the 2.2 device test was partly conducted with Rosie not
+     * the default (Home press landed on the stock launcher). See
+     * [app.lawnchair.rosie.RosieFirstRunFix].
+     */
+    val rosieHomeRolePrompted = preference(
+        key = booleanPreferencesKey(name = "rosie_home_role_prompted"),
+        defaultValue = false,
+    )
+
     val roundedWidgets = preference(
         key = booleanPreferencesKey(name = "rounded_widgets"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_rounded_widgets),

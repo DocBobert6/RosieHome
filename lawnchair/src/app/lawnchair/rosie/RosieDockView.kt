@@ -133,7 +133,19 @@ class RosieDockView @JvmOverloads constructor(
             contentDescription = context.getString(R.string.rosie_dock_all_apps_label)
             setOnClickListener { openAllApps() }
         }
-        addView(allAppsSlot)
+        // Stage 2.3-1: explicit WRAP_CONTENT params. FrameLayout's default
+        // params are MATCH_PARENT, so all three slots measured full-width
+        // in 2.2 and the horizontal Phone pill laid its children from the
+        // bar's left edge — on top of All Apps — with the pill background
+        // spanning the whole bar. WRAP_CONTENT makes each slot measure to
+        // its content, so onLayout can centre it for real.
+        addView(
+            allAppsSlot,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
 
         phonePillDrawable = RosieDock.phonePillDrawable(context)
         phonePill = LinearLayout(context).apply {
@@ -169,7 +181,15 @@ class RosieDockView @JvmOverloads constructor(
             contentDescription = context.getString(R.string.rosie_dock_phone_label)
             setOnClickListener { launchPhone() }
         }
-        addView(phonePill)
+        // Stage 2.3-1: see allAppsSlot — the pill must measure to its
+        // content (handset + "Phone" + padding) so pillLeft centres it.
+        addView(
+            phonePill,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
 
         pocketButton = DockPocketButton(context).apply {
             // The lab mock has no discs: the slot is glyph + label straight
@@ -202,7 +222,14 @@ class RosieDockView @JvmOverloads constructor(
             )
             contentDescription = context.getString(R.string.rosie_dock_pocket_label)
         }
-        addView(pocketSlot)
+        // Stage 2.3-1: see allAppsSlot.
+        addView(
+            pocketSlot,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+            ),
+        )
         pocketButton.setOnClickListener { togglePocket() }
     }
 
@@ -365,9 +392,19 @@ class RosieDockView @JvmOverloads constructor(
         // so the workspace shrink never fights an overview/drawer/edit
         // transition's own workspace animation. The scale is restored
         // instantly, not animated, for the same reason.
+        // Stage 2.3-2: a drag leaves NORMAL for SPRING_LOADED — the
+        // pocket must stay OPEN for the whole drag. In 2.2 this listener
+        // closed it at drag start, and DockPocketView.isDropEnabled()
+        // returns isOpen, so the closed pocket was not a drop target at
+        // all and every drop fell through to the workspace. Close only
+        // when leaving home for overview / drawer / edit.
         stateListener = object : StateManager.StateListener<LauncherState> {
             override fun onStateTransitionStart(toState: LauncherState) {
-                if (toState != LauncherState.NORMAL) closePocket(animate = false)
+                if (toState != LauncherState.NORMAL &&
+                    toState != LauncherState.SPRING_LOADED
+                ) {
+                    closePocket(animate = false)
+                }
             }
         }.also { launcher.stateManager.addStateListener(it) }
         resolvePhone()

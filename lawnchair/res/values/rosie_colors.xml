@@ -14,7 +14,12 @@
     <color name="rosie_dock_fill_light">#DBFFFFFF</color>
     <color name="rosie_dock_fill_dark">#DB000000</color>
     <color name="rosie_dock_rim_light">#CCFFFFFF</color>
-    <color name="rosie_dock_rim_dark">#40FFFFFF</color>
+    <!-- Rosie Home Stage 2.3: the dark rim was #40FFFFFF (25% white) at
+         1.5dp — too faint for the capsule edge to read on a near-black
+         bar over a light wallpaper, so the bar read as a flat slab
+         ("still not curved"). 50% white makes the rim — and the curve —
+         visible, in both the dock and the pocket. -->
+    <color name="rosie_dock_rim_dark">#80FFFFFF</color>
     <color name="rosie_dock_highlight_fill_light">#8CFFFFFF</color>
     <color name="rosie_dock_highlight_fill_dark">#8C000000</color>
 </resources>
